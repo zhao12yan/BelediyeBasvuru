@@ -7,7 +7,7 @@
 
 | Kod | Kapsam | Sahip | Doğrulama / Test | Teslim Artımı |
 |---|---|---|---|---|
-| K60-01 | Gerçek kayıt, giriş, çıkış ve 3 rol (`Vatandas`, `Personel`, `Yonetici`) | K1 (#29) | Kimlik entegrasyon testleri + `/Hesap/Giris` | Artım 1 (%60) |
+| K60-01 | Gerçek kayıt, giriş, çıkış ve 3 rol (`Vatandas`, `BirimPersoneli`, `Yonetici`) | K1 (#29) | Kimlik entegrasyon testleri + `/Hesap/Giris` | Artım 1 (%60) |
 | K60-02 | Giriş ekranı ve başvuru formunun kalıcı servise bağlanması | K2 (#21, #31, #36) | Form gönderimi + takip no üretimi | Artım 1 (%60) |
 | K60-03 | Kalıcı başvuru kaydı, harita konumu ve güvenli fotoğraf deposu | K3 (#30), K4 (#28) | SQL'de başvuru + dosya boyutu/tür kontrolü | Artım 1 (%60) |
 | K60-04 | Temel otomatik atama ve durum geçiş kuralları (`Yeni → Atandi → Islemde → Cozuldu → Kapatildi`) | K3 (#34) | `BasvuruAkisTestleri` + servis testleri | Artım 1 (%60) |
@@ -27,15 +27,20 @@
 
 ## 3. Ortak Test Verisi Tablosu
 
-Tüm ekip tarafından birim, entegrasyon ve manuel demo testlerinde kullanılacak ortak senaryo verileri:
+Tüm ekip tarafından manuel demo ve kabul testlerinde kullanılacak ortak senaryo verileri. Rol adları
+migration'daki rollerle birebir aynıdır. Örnek hesaplar `appsettings.Development.json` → `OrnekHesaplar`
+listesinden oluşturulur; **parolalar depoda yoktur** (bkz. `docs/tasarim/kimlik-yetki.md`).
 
 | Tip | Kimlik / Ad | Rol / Birim | Kullanım Senaryosu |
 |---|---|---|---|
-| Kullanıcı 1 | `vatandas1@ornek.test` — Ayşe Kaya | `Vatandas` | Yeni başvuru açar, sadece kendi başvurularını görür |
-| Kullanıcı 2 | `vatandas2@ornek.test` — Mehmet Demir | `Vatandas` | Kullanıcı 1'in başvurusuna/fotoğrafına erişemez (403) |
-| Kullanıcı 3 | `personel1@ornek.test` — Ali Yılmaz | `Personel` (Birim 1: Fen İşleri) | Birim 1 başvurularını `Atandi → Islemde → Cozuldu` yapar |
-| Kullanıcı 4 | `personel2@ornek.test` — Zeynep Çelik | `Personel` (Birim 2: Temizlik) | Birim 1 başvurularını göremez/düzenleyemez (403) |
-| Kullanıcı 5 | `yonetici@ornek.test` — Fatma Arslan | `Yonetici` | `/Yonetim` panelinde G1–G5 göstergelerini görür |
+| Kullanıcı 1 | `vatandas@ornek.test` — Örnek Vatandaş | `Vatandas` | Yeni başvuru açar, sadece kendi başvurularını görür |
+| Kullanıcı 2 | `vatandas2@ornek.test` — Örnek Vatandaş 2 ⚠️ | `Vatandas` | Kullanıcı 1'in başvurusuna/fotoğrafına erişemez (403) |
+| Kullanıcı 3 | `personel@ornek.test` — Örnek Birim Personeli | `BirimPersoneli` (`BirimId` 1, ör. Fen İşleri) | Birim 1 başvurularını `Atandi → Islemde → Cozuldu` yapar |
+| Kullanıcı 4 | `personel2@ornek.test` — Örnek Birim Personeli 2 ⚠️ | `BirimPersoneli` (`BirimId` 2, ör. Temizlik) | Birim 1 başvurularını göremez/düzenleyemez (403) |
+| Kullanıcı 5 | `yonetici@ornek.test` — Örnek Yönetici | `Yonetici` | `/Yonetim` panelinde G1–G5 göstergelerini görür |
+
+> ⚠️ `vatandas2@` ve `personel2@` henüz `OrnekHesaplar` listesinde yok; 403 senaryoları için
+> eklenecek. Otomatik testler kendi `@test.local` hesaplarını kullanır (bkz. `KimlikTestleri`).
 
 ### Örnek Başvuru Kayıtları (Durum Sözlüğü ile Uyumlu)
 

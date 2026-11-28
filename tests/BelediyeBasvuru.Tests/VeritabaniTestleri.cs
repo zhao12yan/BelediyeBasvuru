@@ -56,14 +56,11 @@ public class VeritabaniTestleri
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task Kullanici_SqlServera_KaydedilipOkunabilir()
     {
-        var baglanti = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
-        if (string.IsNullOrWhiteSpace(baglanti))
-        {
-            return;
-        }
+        // Bağlantı yoksa sessizce geçmez: "Atlandı" görünür; CI'da (VERITABANI_TESTI_ZORUNLU=1) kırmızı olur.
+        var baglanti = VeritabaniOrtami.BaglantiyiAlVeyaAtla();
 
         var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(baglanti)
         {
@@ -77,7 +74,8 @@ public class VeritabaniTestleri
         await using var context = new AppDbContext(options);
         try
         {
-            await context.Database.EnsureCreatedAsync();
+            // Kurulumdakiyle aynı şema: EnsureCreated değil gerçek migration'lar.
+            await context.Database.MigrateAsync();
 
             var kullanici = new Kullanici
             {

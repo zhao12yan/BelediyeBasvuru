@@ -43,19 +43,17 @@ böylece "yazdık ama test etmedik" durumu görünür olur.
 | GG-01 (parola hash'leme) | Birim | Planlı — K1-08 sonrası |
 | GG-03 (hesap kilitleme) | Entegrasyon | Planlı — K1-08 sonrası |
 | GG-06 (rol bazlı yetki) | Entegrasyon | Planlı — K1-09 sonrası |
-| GG-08 (panel sadece Yönetici) | Entegrasyon | Planlı — K1-09 sonrası (şu an panel herkese açık, bkz. not aşağıda) |
+| GG-08 (panel sadece Yönetici) | Entegrasyon | ✅ Yazıldı (K1, #29/#33): `KimlikTestleri.YanlisRol_YonetimPaneli_403Alir`, `Girissiz_YonetimPaneli_GirisSayfasinaYonlenir` |
 | GG-11 (SQL enjeksiyonu yok) | Kod incelemesi + statik arama | Her PR'da inceleyici kontrol eder |
 | GG-13 (CSRF belirteci) | Entegrasyon | Planlı — K1-10 sonrası |
 | GG-14 (dosya yükleme sınırı) | Birim | Planlı — K4 (`IDosyaDepolamaServisi`, #28) sonrası |
 | Durum geçiş kuralları (`Yeni/Atandi/Islemde/Cozuldu/Kapatildi/Reddedildi`) | Birim | ✅ Yazıldı: `BasvuruAkisTestleri` (`BasvuruAkisTestleri.cs`) |
 | G1-G5 (panel göstergeleri ve enum uyumu) | Birim | ✅ Yazıldı: `SahteIstatistikServisiTestleri` (`YonetimTestleri.cs`) — gerçek SQL sürümü #38/#30 sonrası |
-| Ana sayfa ve yönetim paneli açılıyor | Entegrasyon (smoke) | ✅ Yazıldı: `IskeletTestleri`, `YonetimPaneliTestleri.YonetimPaneli_200_Doner` |
-| SQL Server model ve `Kullanici` kalıcılığı | Veritabanı | ✅ Yazıldı: `VeritabaniTestleri` (CI'da çalışır; yerelde bağlantı dizesi yoksa atlanır) |
+| Ana sayfa ve yönetim paneli açılıyor | Entegrasyon (smoke) | ✅ Yazıldı: `IskeletTestleri`, `YonetimPaneliTestleri.YonetimPaneli_Yoneticiye_200_Doner` |
+| SQL Server model ve `Kullanici` kalıcılığı | Veritabanı | ✅ Yazıldı: `VeritabaniTestleri` (CI'da zorunlu; yerelde bağlantı dizesi yoksa "Atlandı" görünür) |
 
-> **Not (K5-02 ile ilgili bilinen eksik):** `/Yonetim` adresi şu an Identity henüz kurulmadığı için
-> `[Authorize]` ile korunmuyor (bkz. `YonetimController.cs` içindeki yorum). GG-08 testi, K1-09
-> (roller/policy'ler) birleşince yazılacak ve CI'a eklenecektir. Bu, bilinen ve kabul edilmiş bir
-> geçici durumdur, unutulmaması için burada ve `guvenlik-gereksinimleri.md`'de işaretlenmiştir.
+> **Not (K5-02):** `/Yonetim` artık `Yonetici` policy'si ile korunuyor (K1, #29/#33). GG-08'in
+> otomatik testi `KimlikTestleri` içindedir.
 
 ## 5. Test Senaryosu Şablonu
 
