@@ -80,6 +80,18 @@ namespace BelediyeBasvuru.Infrastructure.Services
             return yeniBasvuru.Id;
         }
 
+        /// <summary>
+        /// Eski imza; K5 testleri (#63) bu çağrıyı kullanıyor. DTO'lu sürüme yönlendirir.
+        /// </summary>
+        public int BasvuruOlustur(string tcKimlikNo, string adSoyad, string konu, string detay)
+            => BasvuruOlustur(new BasvuruOlusturDto
+            {
+                TcKimlikNo = tcKimlikNo,
+                AdSoyad = adSoyad,
+                Baslik = konu,
+                Aciklama = detay
+            });
+
         public IslemSonucu BasvuruDurumGuncelle(DurumGuncelleDto dto)
         {
             var basvuru = _basvurular.FirstOrDefault(b => b.Id == dto.BasvuruId);

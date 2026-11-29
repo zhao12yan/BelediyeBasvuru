@@ -20,6 +20,7 @@ Bu doküman, belediye başvuru sistemindeki başvuru durumlarını, izinli geçi
 | Mevcut Durum | Hedef Durum | Geçiş Türü | Yetkili Rol(ler) | Zorunlu Koşullar |
 | :--- | :--- | :--- | :--- | :--- |
 | `Yeni` | `Atandi` | Otomatik / Manuel Atama | Sistem, Yönetici | Hedef birim (ve varsa sorumlu personel) belirlenmelidir. |
+| `Yeni` | `Reddedildi` | Reddetme | Yönetici | **Ret gerekçesi** zorunludur (geçersiz/spam başvuru). |
 | `Atandi` | `Islemde` | İşleme Alma | Birim Personeli | Sadece başvurunun atandığı birimdeki yetkili personel yapabilir. |
 | `Atandi` | `Atandi` | Başka Birime Yönlendirme | Birim Personeli, Yönetici | **Hedef birim** farklı olmalı ve **gerekçe (not)** zorunludur. |
 | `Atandi` | `Reddedildi` | Reddetme | Birim Personeli, Yönetici | **Ret gerekçesi** zorunludur. |
@@ -37,13 +38,13 @@ Bu doküman, belediye başvuru sistemindeki başvuru durumlarını, izinli geçi
 
 Durum çiftinin geçerli olması tek başına yeterli değildir. Aşağıdaki iki işlemde ek doğrulamalar zorunludur:
 
-* **Başka Birime Yönlendirme (`Atandi → Atandi` ve `Islemde → Atandi`):**
-  * **Rol:** Yalnızca `BirimPersoneli` veya `Yonetici` yapabilir (`Vatandas` yapamaz).
-  * **Hedef Birim:** Mevcut birimden farklı, geçerli bir hedef birim ID'si verilmelidir.
-  * **Gerekçe:** Boş olmayan bir yönlendirme gerekçesi girilmelidir.
-* **Çözüme İtiraz (`Cozuldu → Islemde`):**
-  * **Rol:** Yalnızca başvurunun sahibi olan `Vatandas` veya `Yonetici` yapabilir (`BirimPersoneli` yapamaz).
-  * **Gerekçe:** Boş olmayan bir itiraz gerekçesi girilmelidir.
+- **Başka Birime Yönlendirme (`Atandi → Atandi` ve `Islemde → Atandi`):**
+  - **Rol:** Yalnızca `BirimPersoneli` veya `Yonetici` yapabilir (`Vatandas` yapamaz).
+  - **Hedef Birim:** Mevcut birimden farklı, geçerli bir hedef birim ID'si verilmelidir.
+  - **Gerekçe:** Boş olmayan bir yönlendirme gerekçesi girilmelidir.
+- **Çözüme İtiraz (`Cozuldu → Islemde`):**
+  - **Rol:** Yalnızca başvurunun sahibi olan `Vatandas` veya `Yonetici` yapabilir (`BirimPersoneli` yapamaz).
+  - **Gerekçe:** Boş olmayan bir itiraz gerekçesi girilmelidir.
 
 ---
 
@@ -53,6 +54,7 @@ Durum çiftinin geçerli olması tek başına yeterli değildir. Aşağıdaki ik
 stateDiagram-v2
     [*] --> Yeni : Başvuru Oluşturuldu
     Yeni --> Atandi : Birime/Personele Atama
+    Yeni --> Reddedildi : Reddedildi (Yönetici + Gerekçe)
 
     Atandi --> Islemde : İşleme Alındı
     Atandi --> Atandi : Başka Birime Yönlendirme (Rol + Hedef Birim + Gerekçe)

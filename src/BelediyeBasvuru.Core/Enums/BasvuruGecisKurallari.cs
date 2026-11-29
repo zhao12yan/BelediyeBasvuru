@@ -13,6 +13,7 @@ namespace BelediyeBasvuru.Core.Enums
             return (mevcutDurum, hedefDurum) switch
             {
                 (BasvuruDurumu.Yeni, BasvuruDurumu.Atandi) => true,
+                (BasvuruDurumu.Yeni, BasvuruDurumu.Reddedildi) => true,   // Geçersiz/spam başvuru (yalnızca Yönetici)
 
                 (BasvuruDurumu.Atandi, BasvuruDurumu.Islemde) => true,
                 (BasvuruDurumu.Atandi, BasvuruDurumu.Atandi) => true,     // Başka birime yönlendirme
@@ -28,6 +29,12 @@ namespace BelediyeBasvuru.Core.Enums
                 _ => false
             };
         }
+
+        /// <summary>
+        /// Eski ad; K5 testleri (#63) bu adı kullanıyor. GecisIzinliMi ile aynı işi yapar.
+        /// </summary>
+        public static bool GecisGecerliMi(BasvuruDurumu mevcutDurum, BasvuruDurumu hedefDurum)
+            => GecisIzinliMi(mevcutDurum, hedefDurum);
 
         /// <summary>
         /// Durum geçişini rol, hedef birim ve gerekçe kurallarıyla birlikte doğrular.
@@ -96,9 +103,12 @@ namespace BelediyeBasvuru.Core.Enums
                 return IslemSonucu.Basari();
             }
 
-            // 5. Reddetme (Atandi -> Reddedildi veya Islemde -> Reddedildi)
+            // 5. Reddetme (Yeni -> Reddedildi, Atandi -> Reddedildi veya Islemde -> Reddedildi)
             if (dto.HedefDurum == BasvuruDurumu.Reddedildi)
             {
+                if (mevcutDurum == BasvuruDurumu.Yeni && dto.IslemYapanRol != KullaniciRolu.Yonetici)
+                    return IslemSonucu.Hata("Henüz atanmamış başvuruyu yalnızca Yönetici reddedebilir.");
+
                 if (dto.IslemYapanRol != KullaniciRolu.BirimPersoneli && dto.IslemYapanRol != KullaniciRolu.Yonetici)
                     return IslemSonucu.Hata("Reddetme işlemini yalnızca Birim Personeli veya Yönetici yapabilir.");
 
