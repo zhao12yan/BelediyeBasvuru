@@ -19,10 +19,14 @@ namespace BelediyeBasvuru.Infrastructure.Services
                 new BasvuruDetayDto
                 {
                     Id = 1,
-                    TakipNo = "BLD-2026-0001",
+                    TakipNo = "BLD-2026-000001-1",
                     TcKimlikNo = "12345678901",
                     AdSoyad = "Örnek Vatandaş",
                     KategoriId = 1,
+                    MahalleId = 101,
+                    AdresTarifi = "Atatürk Bulvarı, Kültür Camii Karşısı",
+                    Enlem = 37.887,
+                    Boylam = 41.128,
                     BirimId = null,
                     Konu = "Sokak lambası arızası",
                     Aciklama = "Ana cadde üzerindeki lamba yanmıyor.",
@@ -58,11 +62,15 @@ namespace BelediyeBasvuru.Infrastructure.Services
             var yeniBasvuru = new BasvuruDetayDto
             {
                 Id = _sonId,
-                TakipNo = $"BLD-2026-{_sonId:D4}",
-                TcKimlikNo = dto.TcKimlikNo,
-                AdSoyad = dto.AdSoyad,
+                TakipNo = $"BLD-{DateTime.UtcNow.Year}-{_sonId:D6}-{_sonId % 10}",
+                TcKimlikNo = dto.TcKimlikNo ?? string.Empty,
+                AdSoyad = dto.AdSoyad ?? string.Empty,
                 KategoriId = dto.KategoriId,
-                Konu = dto.Konu,
+                MahalleId = dto.MahalleId,
+                AdresTarifi = dto.AdresTarifi,
+                Enlem = dto.Enlem,
+                Boylam = dto.Boylam,
+                Konu = dto.Baslik,
                 Aciklama = dto.Aciklama,
                 Durum = BasvuruDurumu.Yeni,
                 OlusturmaTarihi = DateTime.UtcNow

@@ -8,14 +8,25 @@ namespace BelediyeBasvuru.Core.DTOs
     /// </summary>
     public class BasvuruOlusturDto
     {
-        public string TcKimlikNo { get; set; } = string.Empty;
-        public string AdSoyad { get; set; } = string.Empty;
-        public string Telefon { get; set; } = string.Empty;
-        public string Eposta { get; set; } = string.Empty;
+        // Oturum açan vatandaştan veya formdan opsiyonel olarak gelir
+        public string? TcKimlikNo { get; set; }
+        public string? AdSoyad { get; set; }
+        public string? Telefon { get; set; }
+        public string? Eposta { get; set; }
+
+        // Adım 1: Kategori & Detay
         public int KategoriId { get; set; }
-        public string Konu { get; set; } = string.Empty;
-        public string Aciklama { get; set; } = string.Empty;
-        public string Adres { get; set; } = string.Empty;
+        public string Baslik { get; set; } = string.Empty;      // 5 - 120 karakter
+        public string Aciklama { get; set; } = string.Empty;    // 20 - 2000 karakter
+
+        // Adım 2: Konum & Harita
+        public int MahalleId { get; set; }
+        public string? AdresTarifi { get; set; }
+        public double? Enlem { get; set; }
+        public double? Boylam { get; set; }
+
+        // Adım 4: Onay
+        public bool KvkkOnayi { get; set; }
     }
 
     /// <summary>
@@ -28,6 +39,10 @@ namespace BelediyeBasvuru.Core.DTOs
         public string TcKimlikNo { get; set; } = string.Empty;
         public string AdSoyad { get; set; } = string.Empty;
         public int KategoriId { get; set; }
+        public int MahalleId { get; set; }
+        public string? AdresTarifi { get; set; }
+        public double? Enlem { get; set; }
+        public double? Boylam { get; set; }
         public int? BirimId { get; set; }
         public int? AtananPersonelId { get; set; }
         public string Konu { get; set; } = string.Empty;
