@@ -1,4 +1,4 @@
-﻿@* _Layout.cshtml — TÜM sayfaların ortak şablonu (üst menü + içerik + alt bilgi).
+@* _Layout.cshtml — TÜM sayfaların ortak şablonu (üst menü + içerik + alt bilgi).
    Her sayfanın içeriği aşağıdaki @RenderBody() satırının yerine yerleşir.
    Hangi sayfanın bu şablonu kullandığı Views/_ViewStart.cshtml'de ayarlıdır. *@
 <!DOCTYPE html>
@@ -68,7 +68,7 @@
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">KVKK</a></li>
                     </ul>
                     @* Kişi 2: Başvuru formu yapılınca href="#" yerine asp-controller="Basvuru" asp-action="Olustur" yazılacak. *@
-                    <a class="btn btn-bb-birincil" href="#">Başvuru Oluştur</a>
+                    <a class="btn btn-bb-birincil" href="~/portal/index.html">Başvuru Oluştur</a>
                 </div>
             </div>
         </nav>
@@ -110,8 +110,8 @@
                 <div class="col-6 col-lg-3">
                     <h2 class="footer-baslik">Hızlı Erişim</h2>
                     <ul class="list-unstyled footer-liste">
-                        <li><a href="#">Başvuru Oluştur</a></li>
-                        <li><a href="#sorgula">Başvuru Sorgula</a></li>
+                        <li><a href="~/portal/index.html">Başvuru Oluştur</a></li>
+                        <li><a href="~/portal/index.html#sorgula">Başvuru Sorgula</a></li>
                         <li><a href="#kategoriler">Hizmet Kategorileri</a></li>
                         <li><a asp-area="" asp-controller="Home" asp-action="Privacy">KVKK / Gizlilik</a></li>
                     </ul>

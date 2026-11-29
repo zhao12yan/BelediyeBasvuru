@@ -6,7 +6,7 @@
     <title>Batman Belediyesi - Vatandaş Talep ve Şikayet Portalı</title>
     
     <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="../lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
     <!-- Leaflet CSS for Maps -->
@@ -310,6 +310,7 @@
     </style>
 </head>
 <body>
+    <aside class="text-center bg-warning py-2">Öğrenci projesi · Ön yüz demosu. İşlemler örnek verilerle çalışır. <a href="../../">Ana sayfaya dön</a></aside>
 
     <!-- Top Header -->
     <div class="top-header py-2 d-none d-md-block">
@@ -939,7 +940,7 @@
     </footer>
 
     <!-- Bootstrap 5 JS & Leaflet JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script>
@@ -993,6 +994,7 @@
         ];
 
         document.addEventListener('DOMContentLoaded', function () {
+            if (location.hash === '#sorgula') switchMainTab('sorgula');
             setupCharCounters();
             setupDropzone();
             renderPersonelTable();
@@ -1284,10 +1286,16 @@
                                 <strong class="text-dark">${n.user}</strong>
                                 <small class="text-muted">${n.date}</small>
                             </div>
-                            <p class="mb-0 text-secondary small">${n.text}</p>
+                            <p class="mb-0 text-secondary small">${escapeText(n.text)}</p>
                         </div>
                     `).join('')}
                 </div>`;
+        }
+
+        function escapeText(value) {
+            const span = document.createElement('span');
+            span.textContent = value;
+            return span.innerHTML;
         }
 
         function renderPersonelTable() {
@@ -1307,13 +1315,13 @@
                 tr.innerHTML = `
                     <td class="font-monospace fw-bold text-primary">${item.takipNo}</td>
                     <td>
-                        <div class="fw-semibold text-dark">${item.baslik}</div>
+                        <div class="fw-semibold text-dark">${escapeText(item.baslik)}</div>
                         <small class="text-muted">${item.kategori}</small>
                     </td>
                     <td><span class="badge bg-light text-dark border">${item.mahalle}</span></td>
                     <td class="small text-muted">${item.tarih}</td>
                     <td><span class="badge ${badgeClass}">${item.durum}</span></td>
-                    <td class="small text-secondary" style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${lastNote}</td>
+                    <td class="small text-secondary" style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeText(lastNote)}</td>
                     <td class="text-end">
                         <button class="btn btn-sm btn-warning fw-bold text-dark" onclick="openPersonelProcessModal(${item.id})">
                             <i class="fa-solid fa-pen-to-square me-1"></i> İncele & İşlem Yap
@@ -1348,7 +1356,7 @@
                         <strong class="text-dark">${n.user}</strong>
                         <small class="text-muted">${n.date}</small>
                     </div>
-                    <p class="mb-0 text-secondary mt-1">${n.text}</p>
+                    <p class="mb-0 text-secondary mt-1">${escapeText(n.text)}</p>
                 </div>
             `).join('');
 
