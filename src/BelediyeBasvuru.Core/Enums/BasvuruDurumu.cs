@@ -1,10 +1,11 @@
-
 namespace BelediyeBasvuru.Core.Enums;
 
 public enum BasvuruDurumu
 {
-    Beklemede = 1,
-    Inceleniyor = 2,
-    Cozuldu = 3,
-    Reddedildi = 4
+    Yeni = 1,
+    Atandi = 2,
+    Islemde = 3,
+    Cozuldu = 4,
+    Kapatildi = 5,
+    Reddedildi = 6
 }
