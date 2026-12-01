@@ -3,16 +3,17 @@ using BelediyeBasvuru.Core.Entities;
 using BelediyeBasvuru.Infrastructure;
 using BelediyeBasvuru.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // MVC
 builder.Services.AddControllersWithViews();
 
-// Veritabanı bağlantısı
+// Veritabanı ve Infrastructure servisleri
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Identity yapılandırması
+// Identity ayarları
 builder.Services.AddIdentity<Kullanici, IdentityRole>(options =>
 {
     options.Password.RequireDigit = true;
@@ -29,31 +30,82 @@ builder.Services.AddIdentity<Kullanici, IdentityRole>(options =>
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
 
-// Giriş ve çıkış yönlendirmeleri
+// Cookie ayarları
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.LoginPath = "/Account/Giris";
-    options.LogoutPath = "/Account/Cikis";
-    options.AccessDeniedPath = "/Account/Giris";
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/Login";
+
     options.ExpireTimeSpan = TimeSpan.FromHours(2);
     options.SlidingExpiration = true;
 });
 
 var app = builder.Build();
 
-// Rol oluşturma
+// Roller ve Admin hesabı
 using (var scope = app.Services.CreateScope())
 {
-    var roleManager = scope.ServiceProvider
-        .GetRequiredService<RoleManager<IdentityRole>>();
+    var services = scope.ServiceProvider;
 
-    string[] roller = { "Vatandas", "Admin", "Personel" };
+    var roleManager =
+        services.GetRequiredService<RoleManager<IdentityRole>>();
+
+    var userManager =
+        services.GetRequiredService<UserManager<Kullanici>>();
+
+    string[] roller =
+    {
+        "Vatandas",
+        "Admin",
+        "Personel"
+    };
 
     foreach (var rol in roller)
     {
         if (!await roleManager.RoleExistsAsync(rol))
         {
-            await roleManager.CreateAsync(new IdentityRole(rol));
+            var sonuc = await roleManager.CreateAsync(
+                new IdentityRole(rol));
+
+            if (!sonuc.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"'{rol}' rolü oluşturulamadı.");
+            }
+        }
+    }
+
+    // Yalnızca Development ortamında mevcut hesabı Admin yap.
+    if (app.Environment.IsDevelopment())
+    {
+        var adminEmail =
+            builder.Configuration["AdminBootstrap:Email"];
+
+        if (!string.IsNullOrWhiteSpace(adminEmail))
+        {
+            var adminUser =
+                await userManager.FindByEmailAsync(adminEmail);
+
+            if (adminUser != null)
+            {
+                if (!await userManager.IsInRoleAsync(
+                    adminUser, "Admin"))
+                {
+                    var sonuc = await userManager.AddToRoleAsync(
+                        adminUser, "Admin");
+
+                    if (!sonuc.Succeeded)
+                    {
+                        var hatalar = string.Join(
+                            ", ",
+                            sonuc.Errors.Select(x => x.Description));
+
+                        throw new InvalidOperationException(
+                            "Admin rolü atanamadı: " + hatalar);
+                    }
+                }
+            }
         }
     }
 }
@@ -73,6 +125,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Varsayılan route
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
