@@ -1,0 +1,92 @@
+
+@using BelediyeBasvuru.Core.Entities
+@model IEnumerable<Kullanici>
+
+@{
+    ViewData["Title"] = "Personel Yönetimi";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Personel Yönetimi</h2>
+        <a asp-action="Olustur" class="btn btn-primary">
+            + Yeni Personel Ekle
+        </a>
+    </div>
+
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Basari"]
+        </div>
+    }
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger">
+            @TempData["Hata"]
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead>
+                        <tr>
+                            <th>Ad Soyad</th>
+                            <th>E-posta</th>
+                            <th>Telefon</th>
+                            <th>Birim</th>
+                            <th>Durum</th>
+                            <th>İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var personel in Model)
+                    {
+                        var birim = ((IEnumerable<Birim>)ViewBag.Birimler)
+                            .FirstOrDefault(b => b.Id == personel.BirimId);
+
+                        <tr>
+                            <td>@personel.AdSoyad</td>
+                            <td>@personel.Email</td>
+                            <td>@personel.PhoneNumber</td>
+                            <td>@(birim?.Ad ?? "Atanmamış")</td>
+                            <td>
+                                @if (personel.AktifMi)
+                                {
+                                    <span class="badge bg-success">Aktif</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Pasif</span>
+                                }
+                            </td>
+                            <td>
+                                <form asp-action="DurumDegistir"
+                                      method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id"
+                                           value="@personel.Id" />
+                                    <button type="submit"
+                                            class="btn btn-sm btn-warning">
+                                        Durumu Değiştir
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (!Model.Any())
+            {
+                <p class="text-muted text-center">
+                    Henüz personel kaydı bulunmuyor.
+                </p>
+            }
+        </div>
+    </div>
+</div>
