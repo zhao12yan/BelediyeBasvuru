@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -29,10 +30,6 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
 
             migrationBuilder.DropIndex(
                 name: "IX_AspNetUsers_BirimId",
-                table: "AspNetUsers");
-
-            migrationBuilder.DropColumn(
-                name: "AktifMi",
                 table: "AspNetUsers");
 
             migrationBuilder.AlterColumn<string>(
@@ -81,13 +78,6 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "nvarchar(max)");
-
-            migrationBuilder.AddColumn<bool>(
-                name: "AktifMi",
-                table: "AspNetUsers",
-                type: "bit",
-                nullable: false,
-                defaultValue: false);
 
             migrationBuilder.CreateTable(
                 name: "Basvurular",
