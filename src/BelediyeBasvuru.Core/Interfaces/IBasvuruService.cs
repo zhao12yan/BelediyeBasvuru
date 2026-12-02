@@ -10,5 +10,10 @@ namespace BelediyeBasvuru.Core.Interfaces
         BasvuruDetayDto? BasvuruGetirByTakipNo(string takipNo);
         int BasvuruOlustur(BasvuruOlusturDto dto);
         IslemSonucu BasvuruDurumGuncelle(DurumGuncelleDto dto);
+
+        // H4-K3 (#39): Güvenli anonim takip, Başvurularım ve sahiplik kontrollü detay/geçmiş
+        AnonimTakipSonucuDto? AnonimTakipSorgula(string takipNo, string telefonSon4Hane);
+        SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string oturumTcKimlikNo, BasvurularimFiltreDto? filtre = null);
+        VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string oturumTcKimlikNo);
     }
 }

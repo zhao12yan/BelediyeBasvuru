@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BelediyeBasvuru.Core.Enums;
 
 namespace BelediyeBasvuru.Core.DTOs
@@ -77,5 +78,67 @@ namespace BelediyeBasvuru.Core.DTOs
 
         public static IslemSonucu Hata(string mesaj)
             => new() { Basarili = false, Mesaj = mesaj };
+    }
+
+    /// <summary>
+    /// H4-K3: Takip numarası + telefon son 4 hane doğrulamasıyla yapılan anonim sorgularda
+    /// kişisel verileri en aza indirerek dönen güvenli çıktı modeli.
+    /// </summary>
+    public class AnonimTakipSonucuDto
+    {
+        public string TakipNo { get; set; } = string.Empty;
+        public string Konu { get; set; } = string.Empty;
+        public int KategoriId { get; set; }
+        public int? BirimId { get; set; }
+        public BasvuruDurumu Durum { get; set; }
+        public DateTime OlusturmaTarihi { get; set; }
+        public DateTime? GuncellemeTarihi { get; set; }
+        public List<BasvuruHareketDto> DurumGecmisi { get; set; } = new();
+    }
+
+    /// <summary>
+    /// H4-K3: Başvurunun durum değişiklik geçmişi kaydı.
+    /// </summary>
+    public class BasvuruHareketDto
+    {
+        public BasvuruDurumu? EskiDurum { get; set; }
+        public BasvuruDurumu YeniDurum { get; set; }
+        public KullaniciRolu IslemYapanRol { get; set; }
+        public int? HedefBirimId { get; set; }
+        public string? Gerekce { get; set; }
+        public DateTime IslemTarihi { get; set; }
+    }
+
+    /// <summary>
+    /// H4-K3: Vatandaşın "Başvurularım" ekranı için sayfalama ve filtreleme girdisi.
+    /// </summary>
+    public class BasvurularimFiltreDto
+    {
+        public BasvuruDurumu? Durum { get; set; }
+        public DateTime? BaslangicTarihi { get; set; }
+        public DateTime? BitisTarihi { get; set; }
+        public int Sayfa { get; set; } = 1;
+        public int SayfaBoyutu { get; set; } = 10;
+    }
+
+    /// <summary>
+    /// H4-K3: Sayfalanmış "Başvurularım" liste sonucu.
+    /// </summary>
+    public class SayfaliBasvuruSonucuDto
+    {
+        public List<BasvuruDetayDto> Kayitlar { get; set; } = new();
+        public int ToplamKayit { get; set; }
+        public int Sayfa { get; set; }
+        public int SayfaBoyutu { get; set; }
+        public int ToplamSayfa => SayfaBoyutu <= 0 ? 0 : (int)Math.Ceiling((double)ToplamKayit / SayfaBoyutu);
+    }
+
+    /// <summary>
+    /// H4-K3: Sahiplik kontrolünden geçen vatandaşa dönen tam başvuru detayı ve durum geçmişi.
+    /// </summary>
+    public class VatandasBasvuruDetayDto
+    {
+        public BasvuruDetayDto Basvuru { get; set; } = new();
+        public List<BasvuruHareketDto> DurumGecmisi { get; set; } = new();
     }
 }
