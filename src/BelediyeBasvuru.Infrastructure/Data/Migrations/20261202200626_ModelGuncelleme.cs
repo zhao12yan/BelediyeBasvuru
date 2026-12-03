@@ -30,10 +30,6 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                 name: "IX_AspNetUsers_BirimId",
                 table: "AspNetUsers");
 
-            migrationBuilder.DropColumn(
-                name: "AktifMi",
-                table: "AspNetUsers");
-
             migrationBuilder.AlterColumn<string>(
                 name: "AdSoyad",
                 table: "AspNetUsers",
@@ -55,13 +51,6 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "nvarchar(max)");
-
-            migrationBuilder.AddColumn<bool>(
-                name: "AktifMi",
-                table: "AspNetUsers",
-                type: "bit",
-                nullable: false,
-                defaultValue: false);
 
             migrationBuilder.CreateTable(
                 name: "Basvurular",
