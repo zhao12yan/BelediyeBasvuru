@@ -46,8 +46,9 @@ public static class DependencyInjection
         // Başvuru denetim izi (H6-K1): oluşturma ve durum değişiklikleri DenetimKayitlari tablosuna yazılır.
         services.AddScoped<IBasvuruDenetimi, BasvuruDenetimi>();
 
-        // Yönetim paneli istatistik servisi.
-        services.AddScoped<IIstatistikServisi, SahteIstatistikServisi>();
+        // Yönetim paneli istatistikleri (H4-K5 #41): gerçek başvurulardan hesaplanır.
+        // SahteIstatistikServisi yalnız tasarım/test için duruyor.
+        services.AddScoped<IIstatistikServisi, IstatistikServisi>();
 
         return services;
     }

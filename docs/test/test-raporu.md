@@ -1,30 +1,66 @@
 # Test Raporu
 
-**Sahibi:** Kişi 5 (Serhat Nas) · **Görevler:** H1-K5 (#27), H2-K5 (#32), H3-K5 (#37), H4-K5 (#41)  
-**Tarih:** 27.11.2026 · **Hedef dal:** `main`
+**Sahibi:** Kişi 5 (Serhat Nas) · **Görevler:** H1-K5 (#27), H2-K5 (#32), H3-K5 (#37), H4-K5 (#41)
+**Son güncelleme:** 05.12.2026 · **Hedef dal:** `main` · **Önceki sürüm:** 27.11.2026
 
-> Bu rapor, `main` dalında **gerçekten çalışan ve doğrulanan** testler ile **diğer ekip modüllerinin birleşmesini bekleyen** işleri net biçimde ayırır. Örnek/sahte veriyle geçen kontroller gerçek veritabanı testi olarak sunulmaz.
+> Bu rapor `main`'de **gerçekten çalışan** testleri ve **hâlâ bekleyen** işleri ayırır.
+> Bellek içi (Mock) servisle geçen kontroller "gerçek veritabanı testi" olarak sunulmaz.
 
-## 1. Tamamlanan ve Çalışan Testler (Kanıtlı)
+## 0. Özet
 
-| Test Sınıfı / Metodu | Tür | Kapsam | Veri Kaynağı | Durum |
+| Ölçü | Değer |
+|---|---|
+| Toplam otomatik test | **129** (27.11'de 26) |
+| Sonuç (yerel, LocalDB ile, `VERITABANI_TESTI_ZORUNLU=1`) | **129 geçti, 0 kaldı, 0 atlandı** |
+| CI | GitHub Actions + SQL Server 2022 konteyneri (her PR'da) |
+| Kullanıcı kabul (UAT) | Geliştirici provası yapıldı (`docs/test/kullanici-kabul.md`); gerçek kullanıcı oturumu bekleniyor |
+
+Çalıştırma:
+
+```powershell
+$env:ConnectionStrings__Default="Server=(localdb)\mssqllocaldb;Trusted_Connection=True;TrustServerCertificate=True"
+$env:VERITABANI_TESTI_ZORUNLU="1"
+dotnet test
+```
+
+## 1. Çalışan Testler (sınıf bazında)
+
+| Test sınıfı | Adet | Tür | Kapsam | Veri kaynağı |
 |---|---|---|---|---|
-| `IskeletTestleri.AnaSayfa_200_Doner` | Entegrasyon (smoke) | Ana sayfa (`/`) 200 OK döner | Sunucu (in-memory) | ✅ Geçti |
-| `YonetimPaneliTestleri.YonetimPaneli_Yoneticiye_200_Doner` | Entegrasyon (smoke) | `/Yonetim` paneli `Yonetici` girişiyle 200 OK döner | `SahteIstatistikServisi` (örnek veri) | ✅ Geçti |
-| `KimlikTestleri.YanlisRol_YonetimPaneli_403Alir`, `Girissiz_YonetimPaneli_GirisSayfasinaYonlenir` (K1) | Entegrasyon | GG-08: `Vatandas`/`BirimPersoneli` 403 alır, girişsiz istek giriş sayfasına yönlenir | Test Identity hesapları (`@test.local`) | ✅ Geçti |
-| `SahteIstatistikServisiTestleri` (4 test) | Birim | G1 açık toplam, G2 bugünkü yeni, G5 7 günlük trend, `BasvuruDurumu` enum adları uyumu | `SahteIstatistikServisi` (örnek veri) | ✅ Geçti |
-| `BasvuruAkisTestleri.GecisGecerliMi_DurumKurallariniDogrular` (12 senaryo) | Birim | Geçerli ve yasak durum geçişleri (`Yeni`, `Atandi`, `Islemde`, `Cozuldu`, `Kapatildi`, `Reddedildi`) | `BasvuruGecisKurallari` | ✅ Geçti |
-| `BasvuruAkisTestleri.MockBasvuruService_OlusturulanBasvuru_ListedeVeIdSorgusundaBulunur` | Birim | Başvuru oluşturma, listeleme ve ID ile sorgulama | `MockBasvuruService` (bellek içi) | ✅ Geçti |
-| `BasvuruAkisTestleri.BasvuruYasamDongusu_VatandastanKapanisa_TumAdimlarGecerli` | Birim | Vatandaş → Atama → İşlem → Çözüm → Kapatma zinciri | `BasvuruGecisKurallari` | ✅ Geçti |
-| `VeritabaniTestleri.Model_SqlServerda_Olusturulabilir` | Veritabanı | `AppDbContext` şemasının gerçek SQL Server'da oluşturulması | SQL Server, migration'larla (CI'da zorunlu; yerelde bağlantı yoksa "Atlandı") | ✅ CI'da çalışır |
-| `VeritabaniTestleri.Kullanici_SqlServera_KaydedilipOkunabilir` | Veritabanı | `Kullanici` kaydı yazma ve okuma doğrulaması | SQL Server, migration'larla (CI'da zorunlu; yerelde bağlantı yoksa "Atlandı") | ✅ CI'da çalışır |
+| `IskeletTestleri` | 1 | Smoke | Ana sayfa 200 | Test sunucusu |
+| `KimlikTestleri` (K1) | 11 | Entegrasyon | Kayıt, giriş, çıkış, kilitleme, rol yönlendirmeleri, `/Yonetim` 403 | SQLite (bellek) + gerçek Identity |
+| `ErisimKurallariTestleri` (K1) | 17 | Birim | Sahip / aynı birim / yönetici kuralı (H3-K1) | Saf kod |
+| `KayitErisimPolicyTestleri` (K1) | 1 | Birim | Kayıt erişim politikası | Saf kod |
+| `HesapYonetimiTestleri` (K1) | 1 | Entegrasyon | Rol/birim değişikliği + denetim kaydı | SQLite |
+| `CsrfVeBaslikTestleri`, `IstekSiniriTestleri` (K1) | 5 + 1 | Güvenlik | CSRF jetonu zorunlu, güvenlik başlıkları (CSP, X-Frame…), 429 | Test sunucusu |
+| `BasvuruAkisTestleri` (K5) | 14 | Birim | Durum geçişleri, yaşam döngüsü | `BasvuruGecisKurallari`, Mock |
+| `BasvuruGecisVeServisTestleri` (K3) | 19 | Birim | Rol + gerekçe kuralları, Mock servis | Mock |
+| `DosyaDepolamaServisiTestleri` (K4) | 5 | Birim | Boyut, uzantı, imza (magic byte), yol dışına çıkma (`../`) | Geçici klasör |
+| `BasvuruPortaliTestleri` (K2) | 45 | Entegrasyon | Aşağıda ayrıntı | SQLite + Mock + bellek dosya deposu |
+| `IstatistikServisiTestleri` (K5, #41) | 2 | Birim | G1–G5 gerçek kayıtlardan; boş listede sıfırlar | Sabit liste |
+| `SahteIstatistikServisiTestleri` (K5) | 4 | Birim | Örnek verinin kendi tutarlılığı (tasarım için kaldı) | Örnek veri |
+| `YonetimPaneliTestleri` | 1 | Smoke | `/Yonetim` yöneticiye 200 | Gerçek `IstatistikServisi` |
+| `VeritabaniTestleri` | 2 | Veritabanı | Migration'lar SQL Server'da; 3 rol + **Birim 1–5 başlangıç verisi**; kullanıcı yaz/oku | **Gerçek SQL Server** |
 
-## 2. Bağımlılık Nedeniyle Bekleyen Kontroller (Blokerler)
+### `BasvuruPortaliTestleri` ayrıntısı
 
-Aşağıdaki maddeler, ilgili modüller `main` dalına birleştiğinde K5 tarafından çalıştırılıp bu rapora işlenecektir:
+| Konu | Test | Kanıtladığı |
+|---|---|---|
+| Form | Girişsiz → giriş sayfası; personel → 403; vatandaş 4 adımı görür | FR-10 |
+| Otomatik atama | 5 kategori × kendi birimi (Theory) | FR-30, Yusuf'un başlangıç verisi |
+| Doğrulama | Telefon, KVKK, mahalle, kategori, sahte PNG, 3'ten fazla foto | FR-12, FR-13 |
+| **Harita** (#22) | Nokta kaydedilir; Batman dışı / virgüllü / yarım / harf reddedilir; sayfada Leaflet + SRI + `data-lat="37.892"` | FR-11, tr-TR ondalık hatası yok |
+| **Başvurularım / Detay** | Yalnız kendi kayıtları; başkasının kaydı ve başka birimin kaydı 404; aynı birim personeli görür; girişsiz → giriş | H3-K1 |
+| **Fotoğraf** | Sahip ve aynı birim personeli görür (`image/png`, `no-store`); başka birim, birimsiz personel, anonim, olmayan sıra → engel | FR-13, H3-K1 |
+| Sorgu | Doğru bilgi → zaman çizelgesi **tarihli**; kişisel veri ve **personel notu görünmez**; yanlış bilgi → tek tip mesaj; CSRF'siz 400 | FR-20…22 |
+| Personel | Yalnız kendi birimi; pencerede foto + geçmiş; İşlemde/Çözüldü; kapatamaz; başka birim 403; kısa not reddi; yönetici kuyruktakini reddeder | H3-K1, BasvuruGecisKurallari |
+| **Denetim izi** (H6-K1) | Oluşturma (vatandaş) + atama (Sistem) + güncelleme (personel) = 3 satır, eski/yeni değer ve IP; yasak geçişte satır yazılmaz | Veritabanına yazılan iz |
 
-| Bekleyen Test / Kontrol | İlgili Görev | Beklenen Modül / Sahip | Açıklama |
-|---|---|---|---|
-| Güvenli fotoğraf deposu (tür/boyut sınırı, yetkisiz erişim) | #32, #37 | K4 (#28 — `IDosyaDepolamaServisi`) | Dosya servisi ve depo henüz `main`'de yok |
-| Vatandaş → SQL → Personel uçtan uca akışı | #37 | K2 (#21, #31, #36), K3 (#30, #34), K4 (#35) | `Basvuru` varlığı, kalıcı servis ve personel ekranı henüz `main`'e birleşmedi |
-| Gerçek SQL sorgulu G1–G5 `IstatistikServisi` | #41 | K4 (#25, #38), K3 (#30) | `AppDbContext.Basvurular` DbSet'i eklendiğinde `SahteIstatistikServisi` yerine gerçek servis bağlanacak |
+## 2. Hâlâ Bekleyen
+
+| Bekleyen | Görev / Sahip | Etki |
+|---|---|---|
+| Başvuruların veritabanında kalıcı olması (EF Core servisi) | H2-K3 #30 — Ahmet | Şimdilik bellek içi: uygulama yeniden başlayınca başvurular silinir. Ekranlar ve `IstatistikServisi` DI satırı değişince **değişmeden** veritabanını kullanır. Denetim kaydı zaten veritabanında. |
+| Başka birime yönlendirme (Atandı → Atandı, birim seçimi) | H3-K3 #34 — Ahmet | Personel penceresinde bu seçenek yok |
+| Gerçek kullanıcıyla UAT + mobil (375 px) deneme | K2 + K5 | `kullanici-kabul.md` "Kullanıcı" sütunu boş |
+| `vatandas2@`, `personel2@` örnek hesapları | K1 | 403 senaryoları otomatik testte var, elle demo için hesap yok |
