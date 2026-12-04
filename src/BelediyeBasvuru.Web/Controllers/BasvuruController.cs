@@ -19,6 +19,7 @@ namespace BelediyeBasvuru.Web.Controllers;
 ///   /Basvuru/Basarili  takip numarası ekranı
 ///   /Basvuru/Sorgula   takip no + telefonun son 4 hanesi ile girişsiz sorgu (FR-20…23)
 ///   /Basvuru/Personel  birim personeli işlem paneli (yalnız kendi birimi, H3-K1)
+///   /Basvuru/Fotograf  fotoğraf dosyası — yetki kontrolüyle (dosyalar web kökü dışında)
 /// Veriler IBasvuruService üzerinden gelir (şimdilik bellek içi Mock; gerçek servis H2-K3 #30).
 /// </summary>
 public class BasvuruController(
@@ -109,19 +110,16 @@ public class BasvuruController(
             KvkkOnayi = form.KvkkOnayi
         });
 
-        // Otomatik atama (FR-30, basit hâli): kategorinin birimi varsa Sistem olarak o birime ata.
-        // Birimi olmayan kategori "Yeni" durumunda birim kuyruğunda bekler (FR-31). Ayrıntılı atama: H3-K3 #34.
-        if (kategori.BirimId is int birimId)
+        // Otomatik atama (FR-30, basit hâli): kategorinin birimine (BaslangicVerisi) Sistem olarak ata.
+        // Ayrıntılı atama kuralları: H3-K3 #34.
+        var atama = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
         {
-            var atama = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
-            {
-                BasvuruId = id,
-                HedefDurum = BasvuruDurumu.Atandi,
-                HedefBirimId = birimId,
-                IslemYapanRol = KullaniciRolu.Sistem
-            });
-            if (!atama.Basarili) logger.LogWarning("Başvuru {Id} otomatik atanamadı: {Mesaj}", id, atama.Mesaj);
-        }
+            BasvuruId = id,
+            HedefDurum = BasvuruDurumu.Atandi,
+            HedefBirimId = kategori.BirimId,
+            IslemYapanRol = KullaniciRolu.Sistem
+        });
+        if (!atama.Basarili) logger.LogWarning("Başvuru {Id} otomatik atanamadı: {Mesaj}", id, atama.Mesaj);
 
         var kayit = basvurular.BasvuruGetirById(id);
         return RedirectToAction(nameof(Basarili), new { takipNo = kayit?.TakipNo });
@@ -136,6 +134,28 @@ public class BasvuruController(
         if (kayit is null || kayit.KullaniciId != kullanicilar.GetUserId(User))
             return NotFound();
         return View(kayit);
+    }
+
+    /// <summary>
+    /// Fotoğraf dosyası. Dosyalar web kökü dışında durur; burada kayda erişim hakkı (sahip / aynı birim /
+    /// yönetici, H3-K1) kontrol edilip akış döndürülür. Sıra numarası kullanılır, yol istemciden alınmaz.
+    /// </summary>
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> Fotograf(string? id, int sira, CancellationToken iptal)
+    {
+        var kayit = string.IsNullOrWhiteSpace(id) ? null : basvurular.BasvuruGetirByTakipNo(id.Trim());
+        if (kayit is null || !ErisimKurallari.ErisebilirMi(User, kayit))
+            return NotFound();
+        if (sira < 0 || sira >= kayit.FotografYollari.Count)
+            return NotFound();
+
+        var yol = kayit.FotografYollari[sira];
+        var akis = await dosyalar.AcAsync(yol, iptal);
+        if (akis is null) return NotFound();
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(akis, IcerikTuru(yol));
     }
 
     // ===== Herkes: takip sorgusu =====
@@ -175,12 +195,7 @@ public class BasvuruController(
             .Select(b => new PersonelSatiri(b, SonrakiDurumlar(b, rol)))
             .ToList();
 
-        var birimAdi = yonetici
-            ? "Tüm birimler (Yönetici)"
-            : PortalSecenekleri.Kategoriler.FirstOrDefault(k => k.BirimId == birim) is { } k
-                ? PortalSecenekleri.BirimKisaAdi(k.Id)
-                : $"Birim {birim}";
-
+        var birimAdi = yonetici ? "Tüm birimler (Yönetici)" : PortalSecenekleri.BirimAdi(birim);
         return View(new PersonelPaneli(birimAdi, satirlar));
     }
 

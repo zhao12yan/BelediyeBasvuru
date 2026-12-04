@@ -254,6 +254,33 @@
                 secim.appendChild(secenek);
             });
 
+            // Fotoğraflar: URL'ler sunucudan (yetkili /Basvuru/Fotograf uç noktası).
+            const fotoAlani = document.getElementById('proc-fotolar');
+            fotoAlani.replaceChildren();
+            const fotolar = JSON.parse(d.fotolar || '[]');
+            if (fotolar.length === 0) {
+                const yok = document.createElement('div');
+                yok.className = 'col-12 text-muted small';
+                yok.textContent = 'Fotoğraf yüklenmemiş.';
+                fotoAlani.appendChild(yok);
+            }
+            fotolar.forEach(function (adres, sira) {
+                const sutun = document.createElement('div');
+                sutun.className = 'col-4';
+                const bag = document.createElement('a');
+                bag.href = adres;
+                bag.target = '_blank';
+                bag.rel = 'noopener';
+                const img = document.createElement('img');
+                img.src = adres;
+                img.alt = 'Başvuru fotoğrafı ' + (sira + 1);
+                img.loading = 'lazy';
+                img.className = 'img-fluid rounded border basvuru-foto';
+                bag.appendChild(img);
+                sutun.appendChild(bag);
+                fotoAlani.appendChild(sutun);
+            });
+
             const islemYok = sonrakiler.length === 0;
             document.getElementById('proc-islem-yok').classList.toggle('d-none', !islemYok);
             document.getElementById('proc-form-alanlari').disabled = islemYok;

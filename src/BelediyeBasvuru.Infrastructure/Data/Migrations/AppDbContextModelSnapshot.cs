@@ -128,6 +128,30 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                             Id = 1,
                             Ad = "Fen İşleri Müdürlüğü",
                             AktifMi = true
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Ad = "Park ve Bahçeler Müdürlüğü",
+                            AktifMi = true
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Ad = "Temizlik İşleri Müdürlüğü",
+                            AktifMi = true
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Ad = "Su ve Kanalizasyon (BATUSKİ)",
+                            AktifMi = true
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Ad = "Zabıta Müdürlüğü",
+                            AktifMi = true
                         });
                 });
 

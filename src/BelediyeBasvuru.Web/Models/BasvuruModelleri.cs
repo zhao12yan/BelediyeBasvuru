@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Enums;
+using BelediyeBasvuru.Core.Sabitler;
 
 namespace BelediyeBasvuru.Web.Models;
 
@@ -85,48 +86,24 @@ public record PersonelSatiri(BasvuruDetayDto Basvuru, IReadOnlyList<BasvuruDurum
 
 public record PersonelPaneli(string BirimAdi, IReadOnlyList<PersonelSatiri> Satirlar);
 
-public record Kategori(int Id, string Ad, int? BirimId);
-
-public record Mahalle(int Id, string Ad, double Enlem, double Boylam);
-
 /// <summary>
-/// Formdaki seçim listeleri (Süleyman'ın portal tasarımından). Kategori → birim eşlemesi burada.
-/// Kişi 4 (H2-K4 #28): Birim/kategori/mahalle seed verisi veritabanına gelince bu liste oradan okunur.
-/// Şimdilik yalnız Birim 1 (Fen İşleri) veritabanında var; diğer kategorilerin başvuruları
-/// birim kuyruğunda "Yeni" olarak bekler (SRS FR-31).
+/// Formdaki seçim listeleri. Veri tek yerde: Core/Sabitler/BaslangicVerisi.cs (H2-K4 #28 başlangıç verisi);
+/// birimler oradan migration ile veritabanına da girer. Her kategori bir birime bağlıdır (FR-30 otomatik atama).
 /// </summary>
 public static class PortalSecenekleri
 {
-    public static readonly IReadOnlyList<Kategori> Kategoriler =
-    [
-        new(1, "Fen İşleri Müdürlüğü (Yol, Kaldırım, Asfalt)", 1),
-        new(2, "Park ve Bahçeler Müdürlüğü (Yeşil Alan, Ağaç, Park Bakımı)", null),
-        new(3, "Temizlik İşleri Müdürlüğü (Çöp Yığınları, Konteyner, İlaçlama)", null),
-        new(4, "BATUSKİ (Su Kaçağı, Kanalizasyon Arızaları, Su Kesintisi)", null),
-        new(5, "Zabıta Müdürlüğü (Kaldırım İşgali, Gürültü, Etiket Kontrolü)", null),
-    ];
+    public static IReadOnlyList<Kategori> Kategoriler => BaslangicVerisi.Kategoriler;
 
-    public static readonly IReadOnlyList<Mahalle> Mahalleler =
-    [
-        new(101, "Batman Merkez - Bahçelievler Mahallesi", 37.887, 41.128),
-        new(102, "Batman Merkez - Kültür Mahallesi", 37.892, 41.135),
-        new(103, "Batman Merkez - Gültepe Mahallesi", 37.901, 41.145),
-        new(104, "Batman Merkez - Belde Mahallesi", 37.896, 41.150),
-        new(105, "Kozluk İlçe Merkezi", 38.161, 41.488),
-        new(106, "Sason İlçe Merkezi", 38.328, 41.417),
-        new(107, "Beşiri İlçe Merkezi", 37.788, 41.296),
-        new(108, "Hasankeyf İlçe Merkezi", 37.713, 41.411),
-        new(109, "Gercüş İlçe Merkezi", 37.570, 41.380),
-    ];
+    public static IReadOnlyList<Mahalle> Mahalleler => BaslangicVerisi.Mahalleler;
 
-    /// <summary>Batman il sınırını kabaca kapsayan kutu (FR-11: konum Batman sınır kutusu içinde olmalı).</summary>
-    public static bool BatmanIcindeMi(double enlem, double boylam) =>
-        enlem is >= 37.4 and <= 38.6 && boylam is >= 40.8 and <= 41.9;
+    public static bool BatmanIcindeMi(double enlem, double boylam) => BaslangicVerisi.BatmanIcindeMi(enlem, boylam);
 
-    public static string KategoriAdi(int id) => Kategoriler.FirstOrDefault(k => k.Id == id)?.Ad ?? "Diğer";
+    public static string KategoriAdi(int id) => BaslangicVerisi.KategoriAdi(id);
 
     /// <summary>"Fen İşleri Müdürlüğü (Yol, ...)" → "Fen İşleri Müdürlüğü"</summary>
     public static string BirimKisaAdi(int kategoriId) => KategoriAdi(kategoriId).Split(" (")[0];
+
+    public static string BirimAdi(int? birimId) => BaslangicVerisi.BirimAdi(birimId);
 
     public static string MahalleAdi(int id) => Mahalleler.FirstOrDefault(m => m.Id == id)?.Ad ?? "-";
 }
