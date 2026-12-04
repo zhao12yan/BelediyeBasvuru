@@ -1,4 +1,4 @@
-﻿@* _Layout.cshtml — TÜM sayfaların ortak şablonu (üst menü + içerik + alt bilgi).
+@* _Layout.cshtml — TÜM sayfaların ortak şablonu (üst menü + içerik + alt bilgi).
    Her sayfanın içeriği aşağıdaki @RenderBody() satırının yerine yerleşir.
    Hangi sayfanın bu şablonu kullandığı Views/_ViewStart.cshtml'de ayarlıdır. *@
 <!DOCTYPE html>
@@ -33,8 +33,8 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
                         ALO 153
                     </a>
-                    @* K1-08: Identity eklenince giriş / kayıt bağlantıları buraya gelir *@
-                    <a class="ust-baglanti" href="#">Giriş Yap</a>
+                    @* H2-K1: Giriş / kayıt / çıkış (Views/Shared/_GirisDurumu.cshtml) *@
+                    <partial name="_GirisDurumu" />
                 </div>
             </div>
         </div>
@@ -68,7 +68,7 @@
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">KVKK</a></li>
                     </ul>
                     @* Kişi 2: Başvuru formu yapılınca href="#" yerine asp-controller="Basvuru" asp-action="Olustur" yazılacak. *@
-                    <a class="btn btn-bb-birincil" href="#">Başvuru Oluştur</a>
+                    <a class="btn btn-bb-birincil" href="~/portal/index.html">Başvuru Oluştur</a>
                 </div>
             </div>
         </nav>
@@ -110,8 +110,8 @@
                 <div class="col-6 col-lg-3">
                     <h2 class="footer-baslik">Hızlı Erişim</h2>
                     <ul class="list-unstyled footer-liste">
-                        <li><a href="#">Başvuru Oluştur</a></li>
-                        <li><a href="#sorgula">Başvuru Sorgula</a></li>
+                        <li><a href="~/portal/index.html">Başvuru Oluştur</a></li>
+                        <li><a href="~/portal/index.html#sorgula">Başvuru Sorgula</a></li>
                         <li><a href="#kategoriler">Hizmet Kategorileri</a></li>
                         <li><a asp-area="" asp-controller="Home" asp-action="Privacy">KVKK / Gizlilik</a></li>
                     </ul>

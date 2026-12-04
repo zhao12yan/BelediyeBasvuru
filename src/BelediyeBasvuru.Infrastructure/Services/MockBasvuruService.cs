@@ -1,58 +1,120 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Enums;
 using BelediyeBasvuru.Core.Interfaces;
 
 namespace BelediyeBasvuru.Infrastructure.Services
 {
-    // 'IBasvuruService' arayüzünü uygulayan (implement eden) sahte servis sınıfımız.
-    // Arayüzdeki tüm metotları burada doldurmak zorundayız.
     public class MockBasvuruService : IBasvuruService
     {
-        // Bellekte geçici olarak tutacağımız sahte başvuru listesi.
-        private readonly List<object> _basvurular = new List<object>();
+        private readonly List<BasvuruDetayDto> _basvurular;
+        private int _sonId;
 
         public MockBasvuruService()
         {
-            // Test edebilmemiz için başlangıçta birkaç sahte veri ekliyoruz.
-            _basvurular.Add(new { Id = 1, TcKimlikNo = "12345678901", AdSoyad = "Ahmet Yılmaz", Konu = "Yol Tamiri", Durum = BasvuruDurumu.Yeni });
-            _basvurular.Add(new { Id = 2, TcKimlikNo = "98765432109", AdSoyad = "Ayşe Kaya", Konu = "Park Temizliği", Durum = BasvuruDurumu.Atandi });
-        }
-
-        public List<object> TumBasvurulariGetir()
-        {
-            return _basvurular;
-        }
-
-        public object? BasvuruGetirById(int id)
-        {
-            // Listeden Id değerine uyan ilk başvuruyu arar, bulamazsa null döner.
-            return _basvurular.FirstOrDefault(b => (int)b.GetType().GetProperty("Id")!.GetValue(b)! == id);
-        }
-
-        public int BasvuruOlustur(string tcKimlikNo, string adSoyad, string konu, string detay)
-        {
-            int yeniId = _basvurular.Count + 1;
-            var yeniBasvuru = new
+            _basvurular = new List<BasvuruDetayDto>
             {
-                Id = yeniId,
-                TcKimlikNo = tcKimlikNo,
-                AdSoyad = adSoyad,
-                Konu = konu,
-                Detay = detay,
-                Durum = BasvuruDurumu.Yeni
+                new BasvuruDetayDto
+                {
+                    Id = 1,
+                    TakipNo = "BLD-2026-000001-1",
+                    TcKimlikNo = "12345678901",
+                    AdSoyad = "Örnek Vatandaş",
+                    KategoriId = 1,
+                    MahalleId = 101,
+                    AdresTarifi = "Atatürk Bulvarı, Kültür Camii Karşısı",
+                    Enlem = 37.887,
+                    Boylam = 41.128,
+                    BirimId = null,
+                    Konu = "Sokak lambası arızası",
+                    Aciklama = "Ana cadde üzerindeki lamba yanmıyor.",
+                    Durum = BasvuruDurumu.Yeni,
+                    OlusturmaTarihi = DateTime.UtcNow.AddDays(-1)
+                }
+            };
+            _sonId = 1;
+        }
+
+        public List<BasvuruDetayDto> TumBasvurulariGetir()
+        {
+            return _basvurular.ToList();
+        }
+
+        public BasvuruDetayDto? BasvuruGetirById(int id)
+        {
+            return _basvurular.FirstOrDefault(b => b.Id == id);
+        }
+
+        public BasvuruDetayDto? BasvuruGetirByTakipNo(string takipNo)
+        {
+            if (string.IsNullOrWhiteSpace(takipNo))
+                return null;
+
+            return _basvurular.FirstOrDefault(
+                b => string.Equals(b.TakipNo, takipNo.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        public int BasvuruOlustur(BasvuruOlusturDto dto)
+        {
+            _sonId++;
+            var yeniBasvuru = new BasvuruDetayDto
+            {
+                Id = _sonId,
+                TakipNo = $"BLD-{DateTime.UtcNow.Year}-{_sonId:D6}-{_sonId % 10}",
+                TcKimlikNo = dto.TcKimlikNo ?? string.Empty,
+                AdSoyad = dto.AdSoyad ?? string.Empty,
+                KategoriId = dto.KategoriId,
+                MahalleId = dto.MahalleId,
+                AdresTarifi = dto.AdresTarifi,
+                Enlem = dto.Enlem,
+                Boylam = dto.Boylam,
+                Konu = dto.Baslik,
+                Aciklama = dto.Aciklama,
+                Durum = BasvuruDurumu.Yeni,
+                OlusturmaTarihi = DateTime.UtcNow
             };
 
             _basvurular.Add(yeniBasvuru);
-            return yeniId;
+            return yeniBasvuru.Id;
         }
 
-        public bool BasvuruDurumGuncelle(int basvuruId, BasvuruDurumu yeniDurum)
+        /// <summary>
+        /// Eski imza; K5 testleri (#63) bu çağrıyı kullanıyor. DTO'lu sürüme yönlendirir.
+        /// </summary>
+        public int BasvuruOlustur(string tcKimlikNo, string adSoyad, string konu, string detay)
+            => BasvuruOlustur(new BasvuruOlusturDto
+            {
+                TcKimlikNo = tcKimlikNo,
+                AdSoyad = adSoyad,
+                Baslik = konu,
+                Aciklama = detay
+            });
+
+        public IslemSonucu BasvuruDurumGuncelle(DurumGuncelleDto dto)
         {
-            // Önceki görevde yazdığımız durum geçiş kurallarını (BasvuruGecisKurallari) kullanarak kontrol sağlayacağız.
-            // Şimdilik sahte serviste işlemimizin başarılı olduğunu varsayıp true dönüyoruz.
-            return true;
+            var basvuru = _basvurular.FirstOrDefault(b => b.Id == dto.BasvuruId);
+            if (basvuru is null)
+            {
+                return IslemSonucu.Hata($"Id={dto.BasvuruId} olan başvuru bulunamadı.");
+            }
+
+            var dogrulama = BasvuruGecisKurallari.GecisiDogrula(basvuru.Durum, basvuru.BirimId, dto);
+            if (!dogrulama.Basarili)
+            {
+                return dogrulama;
+            }
+
+            basvuru.Durum = dto.HedefDurum;
+            basvuru.GuncellemeTarihi = DateTime.UtcNow;
+
+            if (dto.HedefDurum == BasvuruDurumu.Atandi && dto.HedefBirimId.HasValue)
+            {
+                basvuru.BirimId = dto.HedefBirimId.Value;
+            }
+
+            return IslemSonucu.Basari($"Başvuru durumu '{dto.HedefDurum}' olarak güncellendi.");
         }
     }
 }

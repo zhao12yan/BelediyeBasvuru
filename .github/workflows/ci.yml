@@ -9,7 +9,7 @@ name: CI
 on:
   # main dalına PR açıldığında veya PR'a yeni commit geldiğinde.
   pull_request:
-    branches: [main]
+    branches: [main, 'kisi1/**']
   # main dalına doğrudan push yapıldığında.
   push:
     branches: [main]
@@ -20,6 +20,9 @@ jobs:
     name: Derle ve test et
     # Ubuntu Linux sanal makinesinde çalış (Docker hazır gelir).
     runs-on: ubuntu-latest
+    env:
+      # H1-K1: CI'da gerçek SQL testi ZORUNLU. Bağlantı kurulamazsa test "atlandı" değil, kırmızı olur.
+      VERITABANI_TESTI_ZORUNLU: '1'
 
     steps:
       # Depodaki kodu sanal makineye indir.
@@ -62,6 +65,13 @@ jobs:
       - name: Derle
         run: dotnet build BelediyeBasvuru.sln --no-restore -c Release
 
+      # H2-K1: Kod modeli ile migration'lar uyumlu mu? Biri entity değiştirip migration eklemeyi unutursa CI kırmızı olur.
+      # (Migration'ların gerçek SQL Server'a uygulanması VeritabaniTestleri içinde test edilir.)
+      - name: Eksik migration kontrolü
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes -p src/BelediyeBasvuru.Infrastructure -s src/BelediyeBasvuru.Web --configuration Release --no-build
+
       # xUnit testlerini çalıştır. Bir test kalırsa iş kırmızı olur.
       - name: Testleri çalıştır
         run: dotnet test BelediyeBasvuru.sln --no-build -c Release --verbosity normal
@@ -77,6 +87,14 @@ jobs:
         uses: actions/checkout@v4
 
       # docker-compose.yml'deki db + web konteynerlerini derle ve başlat; hazır olana kadar bekle.
+      - name: Prova için geçici hesap parolaları oluştur
+        run: |
+          for key in SA_PAROLA ORNEK_PAROLA_YONETICI ORNEK_PAROLA_PERSONEL ORNEK_PAROLA_VATANDAS; do
+            value="Demo$(openssl rand -hex 16)Aa1!"
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+
       - name: Konteynerleri derle ve başlat
         run: docker compose up -d --build --wait --wait-timeout 300
 
@@ -91,6 +109,10 @@ jobs:
           curl -fsS -o /dev/null http://localhost:8080/css/anasayfa.css
           curl -fsS -o /dev/null http://localhost:8080/img/anasayfa/batman-panorama.jpg
           echo "Docker ile uygulama çalışıyor."
+
+      - name: Ayrı veritabanına yedek geri yükleme provası
+        run: |
+          docker compose exec -T db sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b' < scripts/veritabani-prova.sql
 
       # Bir adım başarısız olursa hatayı görebilmek için konteyner loglarını yazdır.
       - name: Konteyner logları (hata olursa)
