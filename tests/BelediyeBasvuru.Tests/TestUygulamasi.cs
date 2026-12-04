@@ -1,3 +1,4 @@
+
 using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using System.Text.RegularExpressions;
@@ -17,23 +18,21 @@ using Microsoft.Extensions.Hosting;
 namespace BelediyeBasvuru.Tests;
 
 /// <summary>
-/// H2-K1: Uygulamayı bellekte, gerçek Identity ile ama SQL Server YERİNE bellek içi SQLite ile çalıştırır.
-/// Böylece giriş/rol/yetki testleri her bilgisayarda ve CI'da veritabanı kurmadan çalışır.
-/// (Gerçek SQL Server uyumluluğu VeritabaniTestleri ve CI'daki migration adımıyla ayrıca doğrulanır.)
+/// Uygulamayı bellek içi SQLite ile çalıştırır.
+/// Gerçek Identity kullanılır.
 /// </summary>
 public class TestUygulamasi : WebApplicationFactory<Program>
 {
-    /// <summary>Test hesaplarının ortak parolası (yalnız bu bellek içi test veritabanında vardır).</summary>
     public const string TestParolasi = "TestParola1";
 
-    private readonly SqliteConnection _baglanti = new("DataSource=:memory:");
+    private readonly SqliteConnection _baglanti =
+        new("DataSource=:memory:");
 
-    /// <summary>Alt sınıflar test ayarlarını (ör. düşük istek sınırı) buradan ekler.</summary>
-    protected virtual IDictionary<string, string?> EkAyarlar => new Dictionary<string, string?>();
+    protected virtual IDictionary<string, string?> EkAyarlar =>
+        new Dictionary<string, string?>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // Açılışta migration/örnek hesap çalışmasın (SQL Server yok); test verisini aşağıda biz kuruyoruz.
         builder.UseSetting("Veritabani:BaslangictaHazirla", "false");
         // Testlerde bütün istekler aynı "IP"den gelir; sınır testi dışındaki testler 429'a takılmasın.
         foreach (var politika in new[] { "giris", "basvuru", "sorgu" })
@@ -52,49 +51,138 @@ public class TestUygulamasi : WebApplicationFactory<Program>
             services.AddDataProtection().UseEphemeralDataProtectionProvider();
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(o => o.UseSqlite(_baglanti));
+
+            services.AddDbContext<AppDbContext>(
+                o => o.UseSqlite(_baglanti));
         });
     }
 
-    /// <summary>Bellek içi veritabanını açar, tabloları + 3 rolü + test hesaplarını oluşturur.</summary>
     protected override IHost CreateHost(IHostBuilder builder)
     {
         _baglanti.Open();
+
         var host = base.CreateHost(builder);
 
         using var kapsam = host.Services.CreateScope();
-        var db = kapsam.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Database.EnsureCreated(); // Rolleri de (HasData) oluşturur.
 
-        var userManager = kapsam.ServiceProvider.GetRequiredService<UserManager<Kullanici>>();
-        HesapOlustur(userManager, "yonetici@test.local", Roller.Yonetici, null);
-        HesapOlustur(userManager, "personel1@test.local", Roller.BirimPersoneli, 1);
-        HesapOlustur(userManager, "birimsiz-personel@test.local", Roller.BirimPersoneli, null);
-        HesapOlustur(userManager, "vatandas@test.local", Roller.Vatandas, null);
+        var db = kapsam.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        db.Database.EnsureCreated();
+
+        // Test personelinin bağlı olacağı birimi oluştur.
+        if (!db.Birimler.Any(b => b.Id == 1))
+        {
+            db.Birimler.Add(new Birim
+            {
+                Id = 1,
+                Ad = "Test Birimi",
+                AktifMi = true
+            });
+
+            db.SaveChanges();
+        }
+
+        var userManager = kapsam.ServiceProvider
+            .GetRequiredService<UserManager<Kullanici>>();
+
+        HesapOlustur(
+            userManager,
+            "yonetici@test.local",
+            Roller.Yonetici,
+            null);
+
+        HesapOlustur(
+            userManager,
+            "personel1@test.local",
+            Roller.BirimPersoneli,
+            1);
+
+        HesapOlustur(
+            userManager,
+            "birimsiz-personel@test.local",
+            Roller.BirimPersoneli,
+            null);
+
+        HesapOlustur(
+            userManager,
+            "vatandas@test.local",
+            Roller.Vatandas,
+            null);
+
         return host;
     }
 
-    private static void HesapOlustur(UserManager<Kullanici> userManager, string eposta, string rol, int? birimId)
+    private static void HesapOlustur(
+        UserManager<Kullanici> userManager,
+        string eposta,
+        string rol,
+        int? birimId)
     {
-        var kullanici = new Kullanici { UserName = eposta, Email = eposta, AdSoyad = eposta, BirimId = birimId };
-        var sonuc = userManager.CreateAsync(kullanici, TestParolasi).GetAwaiter().GetResult();
-        if (sonuc.Succeeded)
+        var kullanici = userManager
+            .FindByEmailAsync(eposta)
+            .GetAwaiter()
+            .GetResult();
+
+        // Hesap yoksa oluştur.
+        if (kullanici == null)
         {
-            sonuc = userManager.AddToRoleAsync(kullanici, rol).GetAwaiter().GetResult();
+            kullanici = new Kullanici
+            {
+                UserName = eposta,
+                Email = eposta,
+                AdSoyad = eposta,
+                BirimId = birimId
+            };
+
+            var sonuc = userManager
+                .CreateAsync(kullanici, TestParolasi)
+                .GetAwaiter()
+                .GetResult();
+
+            if (!sonuc.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ",
+                        sonuc.Errors.Select(h => h.Description)));
+            }
         }
 
-        if (!sonuc.Succeeded)
+        // Rol zaten varsa tekrar ekleme.
+        var roldeMi = userManager
+            .IsInRoleAsync(kullanici, rol)
+            .GetAwaiter()
+            .GetResult();
+
+        if (!roldeMi)
         {
-            throw new InvalidOperationException(string.Join("; ", sonuc.Errors.Select(h => h.Description)));
+            var sonuc = userManager
+                .AddToRoleAsync(kullanici, rol)
+                .GetAwaiter()
+                .GetResult();
+
+            if (!sonuc.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ",
+                        sonuc.Errors.Select(h => h.Description)));
+            }
         }
     }
 
-    /// <summary>Yönlendirmeleri OTOMATİK izlemeyen, çerez tutan istemci (302/403 kontrolü için).</summary>
-    public HttpClient Istemci() => CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+    /// <summary>
+    /// Yönlendirmeleri otomatik izlemeyen istemci.
+    /// </summary>
+    public HttpClient Istemci() =>
+        CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+
         if (disposing)
         {
             _baglanti.Dispose();
@@ -102,35 +190,61 @@ public class TestUygulamasi : WebApplicationFactory<Program>
     }
 }
 
-/// <summary>Formlu istekler için yardımcılar (CSRF jetonunu sayfadan okur).</summary>
+/// <summary>
+/// Form istekleri için CSRF yardımcıları.
+/// </summary>
 public static partial class FormYardimcisi
 {
-    [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]
+    [GeneratedRegex(
+        "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]
     private static partial Regex JetonDeseni();
 
-    /// <summary>Sayfayı GET eder ve içindeki anti-forgery jetonunu döndürür (çerez istemcide kalır).</summary>
-    public static async Task<string> JetonAlAsync(HttpClient istemci, string adres)
+    public static async Task<string> JetonAlAsync(
+        HttpClient istemci,
+        string adres)
     {
         var html = await istemci.GetStringAsync(adres);
+
         var eslesme = JetonDeseni().Match(html);
-        Assert.True(eslesme.Success, $"{adres} sayfasında CSRF jetonu bulunamadı.");
+
+        Assert.True(
+            eslesme.Success,
+            $"{adres} sayfasında CSRF jetonu bulunamadı.");
+
         return WebUtility.HtmlDecode(eslesme.Groups[1].Value);
     }
 
-    /// <summary>Jetonu ekleyerek form POST eder.</summary>
-    public static async Task<HttpResponseMessage> GonderAsync(HttpClient istemci, string sayfa, string hedef,
+    public static async Task<HttpResponseMessage> GonderAsync(
+        HttpClient istemci,
+        string sayfa,
+        string hedef,
         IDictionary<string, string> alanlar)
     {
         var jeton = await JetonAlAsync(istemci, sayfa);
-        var tumAlanlar = new Dictionary<string, string>(alanlar) { ["__RequestVerificationToken"] = jeton };
-        return await istemci.PostAsync(hedef, new FormUrlEncodedContent(tumAlanlar));
+
+        var tumAlanlar = new Dictionary<string, string>(alanlar)
+        {
+            ["__RequestVerificationToken"] = jeton
+        };
+
+        return await istemci.PostAsync(
+            hedef,
+            new FormUrlEncodedContent(tumAlanlar));
     }
 
-    /// <summary>Verilen hesapla /Hesap/Giris üzerinden gerçek giriş yapar.</summary>
-    public static async Task<HttpResponseMessage> GirisYapAsync(HttpClient istemci, string eposta,
+    public static async Task<HttpResponseMessage> GirisYapAsync(
+        HttpClient istemci,
+        string eposta,
         string parola = TestUygulamasi.TestParolasi)
     {
-        return await GonderAsync(istemci, "/Hesap/Giris", "/Hesap/Giris",
-            new Dictionary<string, string> { ["Eposta"] = eposta, ["Parola"] = parola });
+        return await GonderAsync(
+            istemci,
+            "/Hesap/Giris",
+            "/Hesap/Giris",
+            new Dictionary<string, string>
+            {
+                ["Eposta"] = eposta,
+                ["Parola"] = parola
+            });
     }
 }
