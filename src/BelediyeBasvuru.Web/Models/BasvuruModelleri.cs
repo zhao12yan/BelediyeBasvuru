@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Enums;
+using BelediyeBasvuru.Core.Interfaces;
 using BelediyeBasvuru.Core.Sabitler;
 
 namespace BelediyeBasvuru.Web.Models;
@@ -68,7 +69,8 @@ public class SorguFormu
     public string TelefonSon4 { get; set; } = string.Empty;
 }
 
-public record SorguSayfasi(SorguFormu Form, BasvuruDetayDto? Sonuc, string? Mesaj);
+public record SorguSayfasi(SorguFormu Form, BasvuruDetayDto? Sonuc, string? Mesaj,
+    IReadOnlyList<BasvuruGecmisSatiri>? Gecmis = null);
 
 /// <summary>Personel panelindeki "Durumu Güncelle" formu.</summary>
 public class DurumFormu
@@ -82,7 +84,8 @@ public class DurumFormu
     public string Not { get; set; } = string.Empty;
 }
 
-public record PersonelSatiri(BasvuruDetayDto Basvuru, IReadOnlyList<BasvuruDurumu> SonrakiDurumlar);
+public record PersonelSatiri(BasvuruDetayDto Basvuru, IReadOnlyList<BasvuruDurumu> SonrakiDurumlar,
+    IReadOnlyList<BasvuruGecmisSatiri> Gecmis);
 
 public record PersonelPaneli(string BirimAdi, IReadOnlyList<PersonelSatiri> Satirlar);
 
@@ -131,6 +134,16 @@ public static class DurumGorunumu
         BasvuruDurumu.Kapatildi => "bg-dark",
         BasvuruDurumu.Reddedildi => "bg-danger",
         _ => "bg-light text-dark"
+    };
+
+    /// <summary>Denetim kaydındaki rolün ekran adı.</summary>
+    public static string RolAdi(string rol) => rol switch
+    {
+        "Vatandas" => "Vatandaş",
+        "BirimPersoneli" => "Birim personeli",
+        "Yonetici" => "Yönetici",
+        "Sistem" => "Sistem (otomatik)",
+        _ => rol
     };
 
     /// <summary>Sorgu ekranındaki zaman çizelgesinin adımları (FR-22).</summary>

@@ -5,7 +5,10 @@ using System.Text.RegularExpressions;
 using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Enums;
 using BelediyeBasvuru.Core.Interfaces;
+using BelediyeBasvuru.Infrastructure.Data;
+using BelediyeBasvuru.Infrastructure.Kimlik;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -467,5 +470,63 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         var html = await MetinAsync(await istemci.GetAsync("/Basvuru/Personel"));
 
         Assert.Contains($"/Basvuru/Fotograf/{kayit.TakipNo}?sira=0", html);
+        Assert.Contains("Sistem (otomatik)", html);   // durum geçmişi (denetim kaydı) pencere verisinde
+    }
+
+    // ===== Denetim izi (H6-K1) =====
+
+    private List<DenetimKaydi> DenetimSatirlari(string takipNo)
+    {
+        using var kapsam = factory.Services.CreateScope();
+        var db = kapsam.ServiceProvider.GetRequiredService<AppDbContext>();
+        return db.Set<DenetimKaydi>().AsNoTracking()
+            .Where(d => d.Islem == "Basvuru" && d.HedefId == "Basvuru:" + takipNo)
+            .OrderBy(d => d.Id)
+            .ToList();
+    }
+
+    [Fact]
+    public async Task Denetim_OlusturmaAtamaVeGuncelleme_VeritabaninaYazilir()
+    {
+        var kayit = await YeniBasvuruAsync(kategori: 1);
+        var istemci = await PersonelAsync();
+        await GuncelleAsync(istemci, kayit.Id, BasvuruDurumu.Islemde, "Saha ekibi yönlendirildi.");
+
+        var satirlar = DenetimSatirlari(kayit.TakipNo);
+
+        Assert.Equal(3, satirlar.Count);
+        Assert.Equal(kayit.KullaniciId, satirlar[0].YapanId);          // vatandaş oluşturdu
+        Assert.Equal("{}", satirlar[0].EskiDeger);
+        Assert.Equal("Sistem", satirlar[1].YapanId);                   // otomatik atama
+        Assert.Contains("\"BirimId\":1", satirlar[1].YeniDeger);
+        Assert.NotEqual(kayit.KullaniciId, satirlar[2].YapanId);       // personel güncelledi
+        Assert.Contains("Atandi", satirlar[2].EskiDeger);
+        Assert.Contains("Saha ekibi", satirlar[2].YeniDeger);
+        Assert.All(satirlar, s => Assert.True(s.ZamanUtc > DateTime.UtcNow.AddMinutes(-5)));
+    }
+
+    [Fact]
+    public async Task Denetim_ReddedilenGecis_KayitYazilmaz()
+    {
+        var kayit = await YeniBasvuruAsync(kategori: 1);
+        var istemci = await PersonelAsync();
+
+        await GuncelleAsync(istemci, kayit.Id, BasvuruDurumu.Kapatildi); // Atandı → Kapatıldı yasak
+
+        Assert.Equal(2, DenetimSatirlari(kayit.TakipNo).Count);
+    }
+
+    [Fact]
+    public async Task Sorgula_ZamanCizelgesiTarihGosterir_PersonelNotuGostermez()
+    {
+        var kayit = await YeniBasvuruAsync(telefon: "05324445566");
+        var personel = await PersonelAsync();
+        await GuncelleAsync(personel, kayit.Id, BasvuruDurumu.Islemde, "GIZLI-PERSONEL-NOTU ekip gönderildi");
+
+        var html = await SorgulaAsync(kayit.TakipNo, "5566");
+
+        Assert.Contains("İşlemde", html);
+        Assert.Matches(@"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", html);
+        Assert.DoesNotContain("GIZLI-PERSONEL-NOTU", html);
     }
 }

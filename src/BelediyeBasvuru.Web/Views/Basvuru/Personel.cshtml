@@ -72,6 +72,13 @@
                                     // Fotoğraflar yetkili uç noktadan gelir (dosya yolu sayfaya yazılmaz, yalnız sıra no).
                                     var fotolar = JsonSerializer.Serialize(Enumerable.Range(0, b.FotografYollari.Count)
                                         .Select(i => Url.Action("Fotograf", "Basvuru", new { id = b.TakipNo, sira = i })));
+                                    var gecmis = JsonSerializer.Serialize(satir.Gecmis.Select(g => new
+                                    {
+                                        zaman = g.ZamanUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
+                                        durum = DurumGorunumu.Ad(g.Iz.Durum),
+                                        rol = DurumGorunumu.RolAdi(g.Iz.YapanRol),
+                                        not = g.Iz.Not
+                                    }));
                                     <tr>
                                         <td class="font-monospace small">@b.TakipNo</td>
                                         <td>
@@ -90,7 +97,7 @@
                                                     data-kategori="@PortalSecenekleri.BirimKisaAdi(b.KategoriId)"
                                                     data-mahalle="@PortalSecenekleri.MahalleAdi(b.MahalleId)"
                                                     data-baslik="@b.Konu" data-aciklama="@b.Aciklama"
-                                                    data-sonraki="@sonraki" data-fotolar="@fotolar">
+                                                    data-sonraki="@sonraki" data-fotolar="@fotolar" data-gecmis="@gecmis">
                                                 <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> İncele / İşlem Yap
                                             </button>
                                         </td>
@@ -141,6 +148,9 @@
                             <small class="text-muted d-block mb-1">Vatandaşın Yüklediği Fotoğraflar</small>
                             <div class="row g-2" id="proc-fotolar"></div>
                         </div>
+                        <div class="col-12">
+                            <small class="text-muted d-block mb-1">Durum Geçmişi (denetim kaydı)</small>
+                            <ol class="list-unstyled small mb-0 border rounded p-2 bg-white" id="proc-gecmis"></ol>                        </div>
                     </div>
 
                     <form asp-action="Guncelle" method="post" class="bg-light p-3 rounded border">

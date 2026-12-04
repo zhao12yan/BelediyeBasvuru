@@ -281,6 +281,39 @@
                 fotoAlani.appendChild(sutun);
             });
 
+            // Durum geçmişi (denetim kaydı)
+            const gecmisAlani = document.getElementById('proc-gecmis');
+            gecmisAlani.replaceChildren();
+            const gecmis = JSON.parse(d.gecmis || '[]');
+            if (gecmis.length === 0) {
+                const bos = document.createElement('li');
+                bos.className = 'text-muted';
+                bos.textContent = 'Kayıt yok.';
+                gecmisAlani.appendChild(bos);
+            }
+            gecmis.forEach(function (g) {
+                const satir = document.createElement('li');
+                satir.className = 'py-1 border-bottom';
+                const ust = document.createElement('div');
+                const zaman = document.createElement('span');
+                zaman.className = 'text-muted me-2';
+                zaman.textContent = g.zaman;
+                const durum = document.createElement('strong');
+                durum.textContent = g.durum;
+                const rol = document.createElement('span');
+                rol.className = 'text-muted ms-2';
+                rol.textContent = '(' + g.rol + ')';
+                ust.append(zaman, durum, rol);
+                satir.appendChild(ust);
+                if (g.not) {
+                    const not = document.createElement('div');
+                    not.className = 'text-secondary';
+                    not.textContent = g.not;
+                    satir.appendChild(not);
+                }
+                gecmisAlani.appendChild(satir);
+            });
+
             const islemYok = sonrakiler.length === 0;
             document.getElementById('proc-islem-yok').classList.toggle('d-none', !islemYok);
             document.getElementById('proc-form-alanlari').disabled = islemYok;
