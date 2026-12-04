@@ -1,4 +1,5 @@
 using BelediyeBasvuru.Core.Entities;
+using BelediyeBasvuru.Core.Sabitler;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,14 +12,13 @@ public class BirimConfiguration : IEntityTypeConfiguration<Birim>
 {
     public void Configure(EntityTypeBuilder<Birim> builder)
     {
-        // Birim 1 migration ile gelir: örnek personel hesabı (appsettings OrnekHesaplar, BirimId = 1)
-        // ve mevcut veritabanlarındaki personel kayıtları FK'ye takılmasın diye.
-        // Kişi 4 (H2-K4 #28 / H4-K4 #38): SRS'teki 6 birimlik seed verisi buraya eklenecek.
-        builder.HasData(new Birim
+        // H2-K4 (#28): Birimler migration ile gelir (Birim 1 SemaV1'de, 2–5 BirimBaslangicVerisi'nde).
+        // Liste tek yerde: Core/Sabitler/BaslangicVerisi.cs — başvuru formundaki kategori → birim eşlemesi de oradan okunur.
+        builder.HasData(BaslangicVerisi.Birimler.Select(b => new Birim
         {
-            Id = 1,
-            Ad = "Fen İşleri Müdürlüğü",
+            Id = b.Id,
+            Ad = b.Ad,
             AktifMi = true
-        });
+        }));
     }
 }

@@ -48,6 +48,9 @@ public class VeritabaniTestleri
             // Üç rol migration ile gelmiş olmalı (uygulama açılışında oluşturulmaz).
             var roller = await context.Roles.Select(r => r.Name).OrderBy(r => r).ToListAsync();
             Assert.Equal(["BirimPersoneli", "Vatandas", "Yonetici"], roller);
+            // Birim başlangıç verisi (BaslangicVerisi.Birimler) migration ile gelmiş olmalı; kategoriler bu birimlere atanır.
+            var birimler = await context.Birimler.OrderBy(b => b.Id).Select(b => b.Id).ToListAsync();
+            Assert.Equal(BelediyeBasvuru.Core.Sabitler.BaslangicVerisi.Birimler.Select(b => b.Id), birimler);
         }
         finally
         {

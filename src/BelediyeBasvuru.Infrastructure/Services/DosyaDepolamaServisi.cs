@@ -113,9 +113,33 @@ public class DosyaDepolamaServisi : IDosyaDepolamaServisi
             .Replace('\\', '/');
     }
 
+    public Task<Stream?> AcAsync(
+        string dosyaYolu,
+        CancellationToken cancellationToken = default)
+    {
+        var tamYol = GuvenliTamYol(dosyaYolu);
+
+        Stream? akis = File.Exists(tamYol)
+            ? new FileStream(tamYol, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true)
+            : null;
+
+        return Task.FromResult(akis);
+    }
+
     public Task SilAsync(
         string dosyaYolu,
         CancellationToken cancellationToken = default)
+    {
+        var tamYol = GuvenliTamYol(dosyaYolu);
+
+        if (File.Exists(tamYol))
+            File.Delete(tamYol);
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Göreli yolu kök dizin altındaki tam yola çevirir; kökün dışına çıkan yolu (../) reddeder.</summary>
+    private string GuvenliTamYol(string dosyaYolu)
     {
         if (string.IsNullOrWhiteSpace(dosyaYolu))
             throw new ArgumentException("Dosya yolu boş olamaz.");
@@ -131,9 +155,6 @@ public class DosyaDepolamaServisi : IDosyaDepolamaServisi
         if (!tamYol.StartsWith(kok, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Geçersiz dosya yolu.");
 
-        if (File.Exists(tamYol))
-            File.Delete(tamYol);
-
-        return Task.CompletedTask;
+        return tamYol;
     }
 }

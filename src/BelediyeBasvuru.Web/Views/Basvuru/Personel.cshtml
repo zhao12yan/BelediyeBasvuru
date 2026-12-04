@@ -69,6 +69,9 @@
                                 {
                                     var b = satir.Basvuru;
                                     var sonraki = JsonSerializer.Serialize(satir.SonrakiDurumlar.Select(d => new { deger = (int)d, ad = DurumGorunumu.Ad(d) }));
+                                    // Fotoğraflar yetkili uç noktadan gelir (dosya yolu sayfaya yazılmaz, yalnız sıra no).
+                                    var fotolar = JsonSerializer.Serialize(Enumerable.Range(0, b.FotografYollari.Count)
+                                        .Select(i => Url.Action("Fotograf", "Basvuru", new { id = b.TakipNo, sira = i })));
                                     <tr>
                                         <td class="font-monospace small">@b.TakipNo</td>
                                         <td>
@@ -87,7 +90,7 @@
                                                     data-kategori="@PortalSecenekleri.BirimKisaAdi(b.KategoriId)"
                                                     data-mahalle="@PortalSecenekleri.MahalleAdi(b.MahalleId)"
                                                     data-baslik="@b.Konu" data-aciklama="@b.Aciklama"
-                                                    data-sonraki="@sonraki">
+                                                    data-sonraki="@sonraki" data-fotolar="@fotolar">
                                                 <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> İncele / İşlem Yap
                                             </button>
                                         </td>
@@ -133,6 +136,10 @@
                         <div class="col-12">
                             <small class="text-muted d-block">Açıklama / Vatandaş Beyanı</small>
                             <div class="p-3 bg-light rounded border small text-secondary ozet-metin" id="proc-aciklama">-</div>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted d-block mb-1">Vatandaşın Yüklediği Fotoğraflar</small>
+                            <div class="row g-2" id="proc-fotolar"></div>
                         </div>
                     </div>
 

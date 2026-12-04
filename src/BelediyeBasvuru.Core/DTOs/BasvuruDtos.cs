@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BelediyeBasvuru.Core.Enums;
+using BelediyeBasvuru.Core.Yetki;
 
 namespace BelediyeBasvuru.Core.DTOs
 {
@@ -39,8 +40,11 @@ namespace BelediyeBasvuru.Core.DTOs
     /// <summary>
     /// Başvuru listeleme ve detay ekranlarına dönecek çıktı modeli.
     /// </summary>
-    public class BasvuruDetayDto
+    public class BasvuruDetayDto : IYetkiliKayit
     {
+        // H3-K1: Fotoğraf/detay erişimi ErisimKurallari.ErisebilirMi ile (sahip / aynı birim / yönetici).
+        string? IYetkiliKayit.SahipKullaniciId => KullaniciId;
+
         public int Id { get; set; }
         public string TakipNo { get; set; } = string.Empty;
         public string TcKimlikNo { get; set; } = string.Empty;

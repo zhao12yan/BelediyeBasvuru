@@ -15,14 +15,19 @@ namespace BelediyeBasvuru.Tests;
 /// <summary>Fotoğrafları diske değil belleğe "kaydeden" test deposu (testler repoya dosya bırakmasın).</summary>
 public class BellekDosyaDeposu : IDosyaDepolamaServisi
 {
-    public ConcurrentDictionary<string, long> Dosyalar { get; } = new();
+    public ConcurrentDictionary<string, byte[]> Dosyalar { get; } = new();
 
-    public Task<string> KaydetAsync(Stream dosya, string dosyaAdi, string icerikTuru, long dosyaBoyutu, CancellationToken cancellationToken = default)
+    public async Task<string> KaydetAsync(Stream dosya, string dosyaAdi, string icerikTuru, long dosyaBoyutu, CancellationToken cancellationToken = default)
     {
         var yol = $"test/{Guid.NewGuid():N}{Path.GetExtension(dosyaAdi)}";
-        Dosyalar[yol] = dosyaBoyutu;
-        return Task.FromResult(yol);
+        using var bellek = new MemoryStream();
+        await dosya.CopyToAsync(bellek, cancellationToken);
+        Dosyalar[yol] = bellek.ToArray();
+        return yol;
     }
+
+    public Task<Stream?> AcAsync(string dosyaYolu, CancellationToken cancellationToken = default) =>
+        Task.FromResult<Stream?>(Dosyalar.TryGetValue(dosyaYolu, out var bayt) ? new MemoryStream(bayt) : null);
 
     public Task SilAsync(string dosyaYolu, CancellationToken cancellationToken = default)
     {
@@ -166,13 +171,18 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         Assert.True(factory.Depo.Dosyalar.ContainsKey(foto));
     }
 
-    [Fact]
-    public async Task Olustur_BirimiOlmayanKategori_YeniOlarakKuyruktaBekler()
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 3)]
+    [InlineData(4, 4)]
+    [InlineData(5, 5)]
+    public async Task Olustur_HerKategoriKendiBirimineOtomatikAtanir(int kategori, int beklenenBirim)
     {
-        var kayit = await YeniBasvuruAsync(kategori: 3);
+        var kayit = await YeniBasvuruAsync(kategori);
 
-        Assert.Equal(BasvuruDurumu.Yeni, kayit.Durum);      // FR-31
-        Assert.Null(kayit.BirimId);
+        Assert.Equal(BasvuruDurumu.Atandi, kayit.Durum);    // FR-30 (BaslangicVerisi.Kategoriler)
+        Assert.Equal(beklenenBirim, kayit.BirimId);
     }
 
     [Fact]
@@ -349,13 +359,13 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
     [Fact]
     public async Task Guncelle_BaskaBiriminKaydi_403()
     {
-        var kuyrukta = await YeniBasvuruAsync(kategori: 2); // BirimId null
-        var istemci = await PersonelAsync();
+        var baskaBirim = await YeniBasvuruAsync(kategori: 2); // Park ve Bahçeler → Birim 2
+        var istemci = await PersonelAsync();                 // personel1 → Birim 1
 
-        var yanit = await GuncelleAsync(istemci, kuyrukta.Id, BasvuruDurumu.Reddedildi, "Yetki dışı başvuru.");
+        var yanit = await GuncelleAsync(istemci, baskaBirim.Id, BasvuruDurumu.Reddedildi, "Yetki dışı başvuru.");
 
         Assert.Contains("/Hesap/ErisimEngellendi", yanit.Headers.Location?.OriginalString);
-        Assert.Equal(BasvuruDurumu.Yeni, Servis.BasvuruGetirById(kuyrukta.Id)!.Durum);
+        Assert.Equal(BasvuruDurumu.Atandi, Servis.BasvuruGetirById(baskaBirim.Id)!.Durum);
     }
 
     [Fact]
@@ -372,11 +382,90 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
     [Fact]
     public async Task Guncelle_Yonetici_KuyruktakiniReddedebilir()
     {
-        var kuyrukta = await YeniBasvuruAsync(kategori: 5);
+        // Birimi olmayan (Yeni) kayıt: portal hep atadığı için doğrudan servisle oluşturulur.
+        var kuyrukta = BaskasininBasvurusu();
         var istemci = await PersonelAsync("yonetici@test.local");
 
         await GuncelleAsync(istemci, kuyrukta.Id, BasvuruDurumu.Reddedildi, "Belediyenin yetki alanı dışında.");
 
         Assert.Equal(BasvuruDurumu.Reddedildi, Servis.BasvuruGetirById(kuyrukta.Id)!.Durum);
+    }
+
+    // ===== Fotoğraf (H3-K1 erişim kuralı) =====
+
+    private BasvuruDetayDto BaskasininBasvurusu()
+    {
+        var id = Servis.BasvuruOlustur(new BasvuruOlusturDto
+        {
+            KullaniciId = "baska-vatandas-id",
+            AdSoyad = "Başka Vatandaş",
+            Telefon = "05551112233",
+            KategoriId = 1,
+            Baslik = "Başkasının başvurusu",
+            Aciklama = "Bu başvuru test vatandaşına ait değildir, görünmemelidir.",
+            MahalleId = 101,
+            KvkkOnayi = true
+        });
+        return Servis.BasvuruGetirById(id)!;
+    }
+
+    [Fact]
+    public async Task Fotograf_SahibiVeAyniBirimPersoneli_Gorur()
+    {
+        var vatandas = await VatandasAsync();
+        var kayit = YanittakiBasvuru(await BasvuruGonderAsync(vatandas, GecerliAlanlar(kategori: 1), ("foto.png", PngImzasi)));
+        var adres = $"/Basvuru/Fotograf/{kayit.TakipNo}?sira=0";
+
+        var sahibi = await vatandas.GetAsync(adres);
+        var personel = await (await PersonelAsync()).GetAsync(adres);
+
+        foreach (var yanit in new[] { sahibi, personel })
+        {
+            Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
+            Assert.Equal("image/png", yanit.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(PngImzasi, await yanit.Content.ReadAsByteArrayAsync());
+            Assert.Contains("no-store", yanit.Headers.CacheControl?.ToString());
+        }
+    }
+
+    [Fact]
+    public async Task Fotograf_BaskaBirimPersoneliVeBaskaVatandas_Goremez()
+    {
+        var vatandas = await VatandasAsync();
+        var kayit = YanittakiBasvuru(await BasvuruGonderAsync(vatandas, GecerliAlanlar(kategori: 2), ("foto.png", PngImzasi)));
+        var adres = $"/Basvuru/Fotograf/{kayit.TakipNo}?sira=0";
+
+        var baskaBirim = await (await PersonelAsync()).GetAsync(adres);          // personel1 = Birim 1, kayıt Birim 2
+        var birimsiz = await (await PersonelAsync("birimsiz-personel@test.local")).GetAsync(adres);
+        var anonim = await factory.Istemci().GetAsync(adres);
+        var yokSira = await vatandas.GetAsync($"/Basvuru/Fotograf/{kayit.TakipNo}?sira=5");
+
+        Assert.Equal(HttpStatusCode.NotFound, baskaBirim.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, birimsiz.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, anonim.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, yokSira.StatusCode);
+    }
+
+    [Fact]
+    public async Task Fotograf_BaskaVatandasinKaydi_Goremez()
+    {
+        var baskasi = BaskasininBasvurusu();
+        var istemci = await VatandasAsync();
+
+        var yanit = await istemci.GetAsync($"/Basvuru/Fotograf/{baskasi.TakipNo}?sira=0");
+
+        Assert.Equal(HttpStatusCode.NotFound, yanit.StatusCode);
+    }
+
+    [Fact]
+    public async Task Personel_PenceresindeFotografAdresiVar()
+    {
+        var vatandas = await VatandasAsync();
+        var kayit = YanittakiBasvuru(await BasvuruGonderAsync(vatandas, GecerliAlanlar(kategori: 1), ("foto.png", PngImzasi)));
+        var istemci = await PersonelAsync();
+
+        var html = await MetinAsync(await istemci.GetAsync("/Basvuru/Personel"));
+
+        Assert.Contains($"/Basvuru/Fotograf/{kayit.TakipNo}?sira=0", html);
     }
 }
