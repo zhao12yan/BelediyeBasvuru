@@ -37,9 +37,14 @@ public class BasvuruFormu
     [StringLength(500, ErrorMessage = "Adres en fazla 500 karakter olabilir.")]
     public string? AdresTarifi { get; set; }
 
-    // Enlem/Boylam formdan ALINMAZ: sunucu seçilen mahallenin merkezini kullanır (FR-11, Batman sınır kutusu).
-    // Böylece "37.887" gibi ondalıklar tr-TR kültüründe yanlış okunmaz ve konum elle değiştirilemez.
-    // Haritadan nokta seçimi (Leaflet) eklenince buraya iki alan + sunucuda BatmanIcindeMi kontrolü gelir.
+    // Haritadan (Leaflet, #22) seçilen nokta. METİN olarak alınır ve sunucuda InvariantCulture ile okunur:
+    // tr-TR kültüründe "37.887" sayısı 37887 diye bağlanırdı. Boşsa mahallenin merkezi kullanılır;
+    // doluysa Batman sınır kutusunda olmalıdır (FR-11).
+    [StringLength(20)]
+    public string? Enlem { get; set; }
+
+    [StringLength(20)]
+    public string? Boylam { get; set; }
 
     [Display(Name = "Cep Telefonu")]
     [Required(ErrorMessage = "Cep telefonu zorunludur.")]
@@ -71,6 +76,9 @@ public class SorguFormu
 
 public record SorguSayfasi(SorguFormu Form, BasvuruDetayDto? Sonuc, string? Mesaj,
     IReadOnlyList<BasvuruGecmisSatiri>? Gecmis = null);
+
+/// <summary>Başvuru sahibinin (ve yetkili personelin) gördüğü ayrıntı sayfası.</summary>
+public record BasvuruDetaySayfasi(BasvuruDetayDto Basvuru, IReadOnlyList<BasvuruGecmisSatiri> Gecmis);
 
 /// <summary>Personel panelindeki "Durumu Güncelle" formu.</summary>
 public class DurumFormu

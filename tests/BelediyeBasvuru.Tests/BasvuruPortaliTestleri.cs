@@ -188,6 +188,55 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         Assert.Equal(beklenenBirim, kayit.BirimId);
     }
 
+    // ===== Harita konumu (#22, FR-11) =====
+
+    [Fact]
+    public async Task Olustur_HaritaNoktasi_NoktaOlarakKaydedilir()
+    {
+        var istemci = await VatandasAsync();
+        var alanlar = GecerliAlanlar();
+        alanlar["Enlem"] = "37.880123";   // "." ondalık; tr-TR kültüründe de doğru okunmalı
+        alanlar["Boylam"] = "41.130456";
+
+        var kayit = YanittakiBasvuru(await BasvuruGonderAsync(istemci, alanlar));
+
+        Assert.Equal(37.880123, kayit.Enlem);
+        Assert.Equal(41.130456, kayit.Boylam);
+    }
+
+    [Theory]
+    [InlineData("39.9334", "32.8597")]   // Ankara: Batman sınır kutusu dışında
+    [InlineData("37,88", "41,13")]       // virgüllü ondalık kabul edilmez
+    [InlineData("37.88", "")]            // yalnız biri dolu
+    [InlineData("abc", "41.13")]
+    public async Task Olustur_GecersizHaritaNoktasi_Reddedilir(string enlem, string boylam)
+    {
+        var istemci = await VatandasAsync();
+        var once = Servis.TumBasvurulariGetir().Count;
+        var alanlar = GecerliAlanlar();
+        alanlar["Enlem"] = enlem;
+        alanlar["Boylam"] = boylam;
+
+        var yanit = await BasvuruGonderAsync(istemci, alanlar);
+
+        Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
+        Assert.Contains("Batman il sınırları içinde", await SunucuHatalariAsync(yanit));
+        Assert.Equal(once, Servis.TumBasvurulariGetir().Count);
+    }
+
+    [Fact]
+    public async Task Olustur_HaritaVeMahalleSecenekleriSayfadaVar()
+    {
+        var istemci = await VatandasAsync();
+
+        var html = await istemci.GetStringAsync("/Basvuru/Olustur");
+
+        Assert.Contains("id=\"konum-haritasi\"", html);
+        Assert.Contains("leaflet@1.9.4/dist/leaflet.js", html);
+        Assert.Contains("integrity=\"sha256-", html);
+        Assert.Contains("data-lat=\"37.892\"", html);  // InvariantCulture: "37,892" değil
+    }
+
     [Fact]
     public async Task Olustur_UzantisiPngAmaIcerigiDegil_Reddedilir()
     {
@@ -528,5 +577,75 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         Assert.Contains("İşlemde", html);
         Assert.Matches(@"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", html);
         Assert.DoesNotContain("GIZLI-PERSONEL-NOTU", html);
+    }
+
+    // ===== Başvurularım / Detay =====
+
+    [Fact]
+    public async Task Basvurularim_YalnizKendiBasvurulariniListeler()
+    {
+        var kendi = await YeniBasvuruAsync();
+        var baskasi = BaskasininBasvurusu();
+        var istemci = await VatandasAsync();
+
+        var html = await MetinAsync(await istemci.GetAsync("/Basvuru/Basvurularim"));
+
+        Assert.Contains(kendi.TakipNo, html);
+        Assert.DoesNotContain(baskasi.TakipNo, html);
+    }
+
+    [Fact]
+    public async Task Basvurularim_Personel_ErisimEngellenir()
+    {
+        var istemci = await PersonelAsync();
+
+        var yanit = await istemci.GetAsync("/Basvuru/Basvurularim");
+
+        Assert.Contains("/Hesap/ErisimEngellendi", yanit.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task Detay_Sahibi_FotografVeGecmisiGorur()
+    {
+        var istemci = await VatandasAsync();
+        var kayit = YanittakiBasvuru(await BasvuruGonderAsync(istemci, GecerliAlanlar(), ("foto.png", PngImzasi)));
+
+        var html = await MetinAsync(await istemci.GetAsync($"/Basvuru/Detay/{kayit.TakipNo}"));
+
+        Assert.Contains("Durum Geçmişi", html);
+        Assert.Contains("Birime Atandı", html);
+        Assert.Contains($"/Basvuru/Fotograf/{kayit.TakipNo}?sira=0", html);
+    }
+
+    [Fact]
+    public async Task Detay_BaskaVatandasinKaydi_404()
+    {
+        var baskasi = BaskasininBasvurusu();
+        var istemci = await VatandasAsync();
+
+        var yanit = await istemci.GetAsync($"/Basvuru/Detay/{baskasi.TakipNo}");
+
+        Assert.Equal(HttpStatusCode.NotFound, yanit.StatusCode);
+    }
+
+    [Fact]
+    public async Task Detay_GirisYapmamis_GiriseYonlendirilir()
+    {
+        var kayit = await YeniBasvuruAsync();
+
+        var yanit = await factory.Istemci().GetAsync($"/Basvuru/Detay/{kayit.TakipNo}");
+
+        Assert.Contains("/Hesap/Giris", yanit.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task Detay_AyniBirimPersoneli_Gorur_BaskaBirim404()
+    {
+        var birim1 = await YeniBasvuruAsync(kategori: 1);
+        var birim2 = await YeniBasvuruAsync(kategori: 2);
+        var personel = await PersonelAsync();   // Birim 1
+
+        Assert.Equal(HttpStatusCode.OK, (await personel.GetAsync($"/Basvuru/Detay/{birim1.TakipNo}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await personel.GetAsync($"/Basvuru/Detay/{birim2.TakipNo}")).StatusCode);
     }
 }

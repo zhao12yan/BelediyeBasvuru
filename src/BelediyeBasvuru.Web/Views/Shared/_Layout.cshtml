@@ -66,6 +66,19 @@
                         <li class="nav-item"><a class="nav-link" href="#nasil-calisir">Nasıl Çalışır?</a></li>
                         <li class="nav-item"><a class="nav-link" href="#duyurular">Duyurular</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">KVKK</a></li>
+                        @* Role göre kısayollar. Yalnız gösterim kolaylığı: asıl yetki kontrolü controller politikalarındadır. *@
+                        @if (User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.Vatandas))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Basvuru" asp-action="Basvurularim">Başvurularım</a></li>
+                        }
+                        @if (User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.BirimPersoneli) || User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.Yonetici))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Basvuru" asp-action="Personel">Personel Paneli</a></li>
+                        }
+                        @if (User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.Yonetici))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Yonetim" asp-action="Index">Yönetim</a></li>
+                        }
                     </ul>
                                     <a class="btn btn-bb-birincil" asp-area="" asp-controller="Basvuru" asp-action="Olustur">Başvuru Oluştur</a>
                 </div>

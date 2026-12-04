@@ -97,7 +97,8 @@
                                                     data-kategori="@PortalSecenekleri.BirimKisaAdi(b.KategoriId)"
                                                     data-mahalle="@PortalSecenekleri.MahalleAdi(b.MahalleId)"
                                                     data-baslik="@b.Konu" data-aciklama="@b.Aciklama"
-                                                    data-sonraki="@sonraki" data-fotolar="@fotolar" data-gecmis="@gecmis">
+                                                    data-sonraki="@sonraki" data-fotolar="@fotolar" data-gecmis="@gecmis"
+                                                    data-detay="@Url.Action("Detay", "Basvuru", new { id = b.TakipNo })">
                                                 <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> İncele / İşlem Yap
                                             </button>
                                         </td>
@@ -150,7 +151,9 @@
                         </div>
                         <div class="col-12">
                             <small class="text-muted d-block mb-1">Durum Geçmişi (denetim kaydı)</small>
-                            <ol class="list-unstyled small mb-0 border rounded p-2 bg-white" id="proc-gecmis"></ol>                        </div>
+                            <ol class="list-unstyled small mb-0 border rounded p-2 bg-white" id="proc-gecmis"></ol>
+                            <a class="small" id="proc-detay" href="#">Tam ayrıntı sayfasını aç</a>
+                        </div>
                     </div>
 
                     <form asp-action="Guncelle" method="post" class="bg-light p-3 rounded border">
