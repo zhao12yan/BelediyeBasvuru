@@ -1,3 +1,4 @@
+using System.Globalization;
 using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Entities;
 using BelediyeBasvuru.Core.Enums;
@@ -14,9 +15,11 @@ namespace BelediyeBasvuru.Web.Controllers;
 
 /// <summary>
 /// K2 (Süleyman Aydoğdu) vatandaş portalı ekranları — Razor + JavaScript.
-///   /Basvuru/Olustur       4 adımlı başvuru formu (yalnız giriş yapmış vatandaş, FR-10)
+///   /Basvuru/Olustur       4 adımlı başvuru formu + harita (yalnız giriş yapmış vatandaş, FR-10/11)
 ///   /Basvuru/Basarili      takip numarası ekranı
-///   /Basvuru/Sorgula      takip no + telefonun son 4 hanesi ile girişsiz sorgu (FR-20…23)
+///   /Basvuru/Basvurularim  vatandaşın kendi başvuruları
+///   /Basvuru/Detay/{no}    ayrıntı + fotoğraflar + durum geçmişi (sahip / aynı birim / yönetici)
+///   /Basvuru/Sorgula       takip no + telefonun son 4 hanesi ile girişsiz sorgu (FR-20…23)
 ///   /Basvuru/Personel      birim personeli işlem paneli (yalnız kendi birimi, H3-K1)
 ///   /Basvuru/Fotograf      fotoğraf dosyası — yetki kontrolüyle (dosyalar web kökü dışında)
 /// Veriler IBasvuruService üzerinden gelir (şimdilik bellek içi Mock; gerçek servis H2-K3 #30).
@@ -55,10 +58,12 @@ public class BasvuruController(
         if (form.KategoriId is not null && kategori is null)
             ModelState.AddModelError(nameof(form.KategoriId), "Listeden bir kategori seçiniz.");
 
-        // Konum = seçilen mahallenin merkezi (FR-11: Batman sınır kutusu içinde).
         var mahalle = PortalSecenekleri.Mahalleler.FirstOrDefault(m => m.Id == form.MahalleId);
         if (form.MahalleId is not null && (mahalle is null || !PortalSecenekleri.BatmanIcindeMi(mahalle.Enlem, mahalle.Boylam)))
             ModelState.AddModelError(nameof(form.MahalleId), "Listeden Batman içindeki bir mahalle / bölge seçiniz.");
+
+        // Konum (FR-11): haritadan nokta seçildiyse o nokta, seçilmediyse mahallenin merkezi.
+        var konum = KonumuOku(form);
 
         var fotograflar = form.Fotograflar.Where(f => f.Length > 0).ToList();
         if (fotograflar.Count > EnFazlaFotograf)
@@ -107,8 +112,8 @@ public class BasvuruController(
             Aciklama = form.Aciklama.Trim(),
             MahalleId = mahalle.Id,
             AdresTarifi = string.IsNullOrWhiteSpace(form.AdresTarifi) ? null : form.AdresTarifi.Trim(),
-            Enlem = mahalle.Enlem,
-            Boylam = mahalle.Boylam,
+            Enlem = konum?.Enlem ?? mahalle.Enlem,
+            Boylam = konum?.Boylam ?? mahalle.Boylam,
             FotografYollari = yollar,
             KvkkOnayi = form.KvkkOnayi
         });
@@ -148,6 +153,32 @@ public class BasvuruController(
         if (kayit is null || kayit.KullaniciId != kullanicilar.GetUserId(User))
             return NotFound();
         return View(kayit);
+    }
+
+    // ===== Vatandaş: Başvurularım + ayrıntı =====
+
+    [HttpGet]
+    [Authorize(Policy = Politikalar.Vatandas)]
+    public IActionResult Basvurularim()
+    {
+        var kullaniciId = kullanicilar.GetUserId(User);
+        var liste = basvurular.TumBasvurulariGetir()
+            .Where(b => kullaniciId is not null && b.KullaniciId == kullaniciId)
+            .OrderByDescending(b => b.OlusturmaTarihi)
+            .ToList();
+        return View(liste);
+    }
+
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> Detay(string? id, CancellationToken iptal)
+    {
+        var kayit = string.IsNullOrWhiteSpace(id) ? null : basvurular.BasvuruGetirByTakipNo(id.Trim());
+        // Kayıt yoksa da yetkisizse de 404: başkasının takip numarasının var olup olmadığı sızmaz.
+        if (kayit is null || !ErisimKurallari.ErisebilirMi(User, kayit))
+            return NotFound();
+
+        return View(new BasvuruDetaySayfasi(kayit, await denetim.GecmisAsync(kayit.TakipNo, iptal)));
     }
 
     /// <summary>
@@ -268,6 +299,27 @@ public class BasvuruController(
     // ===== Yardımcılar =====
 
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
+
+    /// <summary>
+    /// Haritadan gelen nokta. İkisi de boşsa null (mahalle merkezi kullanılır). Biri boş, sayı değil ya da
+    /// Batman sınır kutusu dışındaysa model hatası. Sayılar her zaman "." ondalıkla (InvariantCulture) okunur.
+    /// </summary>
+    private (double Enlem, double Boylam)? KonumuOku(BasvuruFormu form)
+    {
+        if (string.IsNullOrWhiteSpace(form.Enlem) && string.IsNullOrWhiteSpace(form.Boylam))
+            return null;
+
+        const NumberStyles Bicim = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        if (double.TryParse(form.Enlem, Bicim, CultureInfo.InvariantCulture, out var enlem)
+            && double.TryParse(form.Boylam, Bicim, CultureInfo.InvariantCulture, out var boylam)
+            && PortalSecenekleri.BatmanIcindeMi(enlem, boylam))
+        {
+            return (enlem, boylam);
+        }
+
+        ModelState.AddModelError(nameof(form.Enlem), "Haritada Batman il sınırları içinde bir nokta seçiniz.");
+        return null;
+    }
 
     /// <summary>
     /// Bu rolün bu kayıtta seçebileceği sonraki durumlar: servisin kullandığı GecisiDogrula ile süzülür,

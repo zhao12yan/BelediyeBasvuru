@@ -1,4 +1,5 @@
 @model BasvuruFormu
+@using System.Globalization
 @*
     K2 (Süleyman Aydoğdu) portal tasarımı → Razor. 4 adımlı form tek <form>'dur; adımlar arasında
     wwwroot/js/portal.js gezdirir. Form /Basvuru/Olustur'a POST edilir; doğrulamanın esası sunucudadır.
@@ -11,6 +12,8 @@
 
 @section Styles {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 }
 
@@ -127,7 +130,9 @@
                                             <option value="">Mahalle Seçiniz...</option>
                                             @foreach (var m in PortalSecenekleri.Mahalleler)
                                             {
-                                                <option value="@m.Id" selected="@(Model.MahalleId == m.Id)">@m.Ad</option>
+                                                <option value="@m.Id" selected="@(Model.MahalleId == m.Id)"
+                                                        data-lat="@m.Enlem.ToString(CultureInfo.InvariantCulture)"
+                                                        data-lng="@m.Boylam.ToString(CultureInfo.InvariantCulture)">@m.Ad</option>
                                             }
                                         </select>
                                         <span asp-validation-for="MahalleId"></span>
@@ -149,6 +154,26 @@
                                         <span asp-validation-for="Telefon"></span>
                                         <div class="invalid-feedback">Cep telefonunu 05XXXXXXXXX biçiminde, 11 hane yazınız.</div>
                                     </div>
+                                </div>
+
+                                @* HARİTA (#22, FR-11): Leaflet + OpenStreetMap. Nokta Batman sınır kutusu içinde seçilir;
+                                   sunucu aynı kutuyu yeniden denetler. JS/harita yüklenmezse mahallenin merkezi kullanılır. *@
+                                <div class="mb-4">
+                                    <div class="form-label fw-semibold">Haritada Konum <span class="text-muted fw-normal small">(isteğe bağlı)</span></div>
+                                    <div id="konum-haritasi" class="konum-haritasi rounded border d-none" role="application"
+                                         aria-label="Başvuru konumu haritası" aria-describedby="harita-yardim"
+                                         data-guney="@BaslangicVerisi.EnGuney.ToString(CultureInfo.InvariantCulture)"
+                                         data-kuzey="@BaslangicVerisi.EnKuzey.ToString(CultureInfo.InvariantCulture)"
+                                         data-bati="@BaslangicVerisi.EnBati.ToString(CultureInfo.InvariantCulture)"
+                                         data-dogu="@BaslangicVerisi.EnDogu.ToString(CultureInfo.InvariantCulture)"></div>
+                                    <small class="text-muted d-block mt-1" id="harita-yardim">
+                                        Mahalle seçince harita oraya gider. Sorunun tam yerini haritaya tıklayarak ya da işareti sürükleyerek belirtebilirsiniz.
+                                        Seçmezseniz mahallenin merkezi kullanılır.
+                                    </small>
+                                    <small class="text-muted d-block" id="secili-konum" aria-live="polite"></small>
+                                    <input type="hidden" asp-for="Enlem" />
+                                    <input type="hidden" asp-for="Boylam" />
+                                    <span asp-validation-for="Enlem"></span>
                                 </div>
 
                                 <div class="card border-0 bg-light p-4 rounded-3 mb-4 border-start border-4 border-primary">
@@ -320,5 +345,7 @@
 </div>
 
 @section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="~/js/portal.js" asp-append-version="true"></script>
 }

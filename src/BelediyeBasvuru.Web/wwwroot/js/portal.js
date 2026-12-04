@@ -43,8 +43,10 @@
             });
         });
 
-        mahalle.addEventListener('change', mahalleDegisti);
-        if (mahalle.value) mahalleDegisti();
+        const harita = haritayiKur(el('konum-haritasi'), el('Enlem'), el('Boylam'), el('secili-konum'));
+
+        mahalle.addEventListener('change', function () { mahalleDegisti(true); });
+        if (mahalle.value) mahalleDegisti(false);
 
         // Fotoğraf alanı
         const birakmaAlani = el('dropzone');
@@ -102,6 +104,7 @@
             }
             mevcutAdim = hedef;
             el('wizard-progress').style.width = ((hedef - 1) / 3 * 100) + '%';
+            if (hedef === 2 && harita) harita.boyutla();
             if (hedef === 4) ozetiGuncelle();
             if (!kaydirmaYok) el('basvuru-kart').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -123,10 +126,13 @@
             return gecerli;
         }
 
-        function mahalleDegisti() {
+        // kullaniciSecti: mahalle elle değişti → önceki harita noktası silinir, işaret mahalle merkezine gider.
+        // Sayfa sunucudan hata ile döndüyse (kullaniciSecti=false) seçilmiş nokta korunur.
+        function mahalleDegisti(kullaniciSecti) {
             const secili = mahalle.options[mahalle.selectedIndex];
             if (!secili || !secili.value) return;
             el('info-bolge-ekibi').textContent = secili.text.split(' - ')[0].trim() + ' Ekipleri';
+            if (harita) harita.mahalleyeGit(parseFloat(secili.dataset.lat), parseFloat(secili.dataset.lng), kullaniciSecti);
         }
 
         function dosyalariEkle(liste) {
@@ -204,6 +210,62 @@
             el('summary-telefon').textContent = telefon.value.trim() || '-';
             el('summary-photo-count').textContent = fotograflar.length + ' Adet Fotoğraf';
         }
+    }
+
+    // ===== Konum haritası (Leaflet, #22) =====
+    // Harita Batman sınır kutusuyla sınırlıdır; seçilen nokta gizli Enlem/Boylam alanlarına "." ondalıkla yazılır.
+    // Leaflet yüklenemezse (CDN erişilemez) harita gizli kalır, form mahalle merkeziyle çalışır.
+    function haritayiKur(kutu, enlemGirdisi, boylamGirdisi, bilgi) {
+        if (!kutu || !window.L) return null;
+
+        const sinir = window.L.latLngBounds(
+            [parseFloat(kutu.dataset.guney), parseFloat(kutu.dataset.bati)],
+            [parseFloat(kutu.dataset.kuzey), parseFloat(kutu.dataset.dogu)]);
+        const icindeMi = (ll) => sinir.contains(ll);
+
+        kutu.classList.remove('d-none');
+        const harita = window.L.map(kutu, { maxBounds: sinir.pad(0.05), maxBoundsViscosity: 1.0, minZoom: 9 })
+            .setView([37.8812, 41.1351], 12);
+        window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
+        }).addTo(harita);
+
+        const isaret = window.L.marker(harita.getCenter(), { draggable: true, keyboard: true, title: 'Başvuru konumu' });
+
+        function noktaYaz(ll) {
+            if (!icindeMi(ll)) {
+                bilgi.textContent = 'Seçilen nokta Batman il sınırları dışında; lütfen Batman içinde bir nokta seçin.';
+                return;
+            }
+            isaret.setLatLng(ll).addTo(harita);
+            enlemGirdisi.value = ll.lat.toFixed(6);
+            boylamGirdisi.value = ll.lng.toFixed(6);
+            bilgi.textContent = 'Seçilen nokta: ' + enlemGirdisi.value + ', ' + boylamGirdisi.value;
+        }
+
+        harita.on('click', function (e) { noktaYaz(e.latlng); });
+        isaret.on('dragend', function () { noktaYaz(isaret.getLatLng()); });
+
+        // Sunucu formu hatayla geri döndürdüyse önceki nokta yeniden gösterilir.
+        if (enlemGirdisi.value && boylamGirdisi.value) {
+            const onceki = window.L.latLng(parseFloat(enlemGirdisi.value), parseFloat(boylamGirdisi.value));
+            if (icindeMi(onceki)) { noktaYaz(onceki); harita.setView(onceki, 15); }
+        }
+
+        return {
+            boyutla: function () { setTimeout(function () { harita.invalidateSize(); }, 0); },
+            mahalleyeGit: function (enlem, boylam, noktayiSil) {
+                if (isNaN(enlem) || isNaN(boylam)) return;
+                if (noktayiSil || !enlemGirdisi.value) {
+                    enlemGirdisi.value = '';
+                    boylamGirdisi.value = '';
+                    bilgi.textContent = 'Mahalle merkezi kullanılacak. Tam yeri işaretlemek için haritaya tıklayın.';
+                    isaret.setLatLng([enlem, boylam]).addTo(harita);
+                    harita.setView([enlem, boylam], 14);
+                }
+            }
+        };
     }
 
     function sayacBagla(girdi, sayac, sinir) {
@@ -313,6 +375,7 @@
                 }
                 gecmisAlani.appendChild(satir);
             });
+            document.getElementById('proc-detay').href = d.detay;
 
             const islemYok = sonrakiler.length === 0;
             document.getElementById('proc-islem-yok').classList.toggle('d-none', !islemYok);
