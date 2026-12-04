@@ -1,0 +1,264 @@
+using System.Security.Claims;
+using BelediyeBasvuru.Core.DTOs;
+using BelediyeBasvuru.Core.Entities;
+using BelediyeBasvuru.Core.Enums;
+using BelediyeBasvuru.Core.Interfaces;
+using BelediyeBasvuru.Core.Yetki;
+using BelediyeBasvuru.Web.Guvenlik;
+using BelediyeBasvuru.Web.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace BelediyeBasvuru.Web.Controllers;
+
+/// <summary>
+/// K2 (Süleyman Aydoğdu) vatandaş portalı ekranları — Razor + JavaScript.
+///   /Basvuru/Olustur   4 adımlı başvuru formu (yalnız giriş yapmış vatandaş, FR-10)
+///   /Basvuru/Basarili  takip numarası ekranı
+///   /Basvuru/Sorgula   takip no + telefonun son 4 hanesi ile girişsiz sorgu (FR-20…23)
+///   /Basvuru/Personel  birim personeli işlem paneli (yalnız kendi birimi, H3-K1)
+/// Veriler IBasvuruService üzerinden gelir (şimdilik bellek içi Mock; gerçek servis H2-K3 #30).
+/// </summary>
+public class BasvuruController(
+    IBasvuruService basvurular,
+    IDosyaDepolamaServisi dosyalar,
+    UserManager<Kullanici> kullanicilar,
+    ILogger<BasvuruController> logger) : Controller
+{
+    private const int EnFazlaFotograf = 3;
+    private const long EnBuyukFotograf = 5 * 1024 * 1024;
+
+    // ===== Vatandaş: başvuru oluştur =====
+
+    [HttpGet]
+    [Authorize(Policy = Politikalar.Vatandas)]
+    public async Task<IActionResult> Olustur()
+    {
+        // Telefon, kayıtta verildiyse hazır gelsin; vatandaş değiştirebilir.
+        var kullanici = await kullanicilar.GetUserAsync(User);
+        return View(new BasvuruFormu { Telefon = kullanici?.PhoneNumber ?? string.Empty });
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Politikalar.Vatandas)]
+    [EnableRateLimiting(IstekSinirlari.Basvuru)]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 20 * 1024 * 1024)]
+    public async Task<IActionResult> Olustur(BasvuruFormu form, CancellationToken iptal)
+    {
+        var kategori = PortalSecenekleri.Kategoriler.FirstOrDefault(k => k.Id == form.KategoriId);
+        if (form.KategoriId is not null && kategori is null)
+            ModelState.AddModelError(nameof(form.KategoriId), "Listeden bir kategori seçiniz.");
+
+        // Konum = seçilen mahallenin merkezi (FR-11: Batman sınır kutusu içinde).
+        var mahalle = PortalSecenekleri.Mahalleler.FirstOrDefault(m => m.Id == form.MahalleId);
+        if (form.MahalleId is not null && (mahalle is null || !PortalSecenekleri.BatmanIcindeMi(mahalle.Enlem, mahalle.Boylam)))
+            ModelState.AddModelError(nameof(form.MahalleId), "Listeden Batman içindeki bir mahalle / bölge seçiniz.");
+
+        var fotograflar = form.Fotograflar.Where(f => f.Length > 0).ToList();
+        if (fotograflar.Count > EnFazlaFotograf)
+            ModelState.AddModelError(nameof(form.Fotograflar), "En fazla 3 fotoğraf yükleyebilirsiniz.");
+        foreach (var f in fotograflar)
+        {
+            if (f.Length > EnBuyukFotograf || !await FotografMiAsync(f, iptal))
+            {
+                ModelState.AddModelError(nameof(form.Fotograflar),
+                    $"{Path.GetFileName(f.FileName)}: Fotoğraflar JPG, PNG veya WebP olmalı ve 5 MB'ı aşmamalıdır.");
+            }
+        }
+
+        if (!ModelState.IsValid || kategori is null || mahalle is null)
+        {
+            return View(form);
+        }
+
+        // Fotoğrafları web kökü dışına GUID adla kaydet (FR-13). Biri başarısız olursa kaydedilenleri geri al.
+        var yollar = new List<string>();
+        try
+        {
+            foreach (var f in fotograflar)
+            {
+                await using var akis = f.OpenReadStream();
+                yollar.Add(await dosyalar.KaydetAsync(akis, f.FileName, IcerikTuru(f.FileName), f.Length, iptal));
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            foreach (var yol in yollar) await dosyalar.SilAsync(yol, CancellationToken.None);
+            ModelState.AddModelError(nameof(form.Fotograflar), ex.Message);
+            return View(form);
+        }
+
+        var kullanici = await kullanicilar.GetUserAsync(User);
+        var id = basvurular.BasvuruOlustur(new BasvuruOlusturDto
+        {
+            KullaniciId = kullanicilar.GetUserId(User),
+            AdSoyad = kullanici?.AdSoyad,
+            Eposta = kullanici?.Email,
+            Telefon = form.Telefon,
+            KategoriId = kategori.Id,
+            Baslik = form.Baslik.Trim(),
+            Aciklama = form.Aciklama.Trim(),
+            MahalleId = mahalle.Id,
+            AdresTarifi = string.IsNullOrWhiteSpace(form.AdresTarifi) ? null : form.AdresTarifi.Trim(),
+            Enlem = mahalle.Enlem,
+            Boylam = mahalle.Boylam,
+            FotografYollari = yollar,
+            KvkkOnayi = form.KvkkOnayi
+        });
+
+        // Otomatik atama (FR-30, basit hâli): kategorinin birimi varsa Sistem olarak o birime ata.
+        // Birimi olmayan kategori "Yeni" durumunda birim kuyruğunda bekler (FR-31). Ayrıntılı atama: H3-K3 #34.
+        if (kategori.BirimId is int birimId)
+        {
+            var atama = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
+            {
+                BasvuruId = id,
+                HedefDurum = BasvuruDurumu.Atandi,
+                HedefBirimId = birimId,
+                IslemYapanRol = KullaniciRolu.Sistem
+            });
+            if (!atama.Basarili) logger.LogWarning("Başvuru {Id} otomatik atanamadı: {Mesaj}", id, atama.Mesaj);
+        }
+
+        var kayit = basvurular.BasvuruGetirById(id);
+        return RedirectToAction(nameof(Basarili), new { takipNo = kayit?.TakipNo });
+    }
+
+    [HttpGet]
+    [Authorize(Policy = Politikalar.Vatandas)]
+    public IActionResult Basarili(string? takipNo)
+    {
+        // Yalnız başvurunun sahibi kendi takip numarasının ekranını görür.
+        var kayit = takipNo is null ? null : basvurular.BasvuruGetirByTakipNo(takipNo);
+        if (kayit is null || kayit.KullaniciId != kullanicilar.GetUserId(User))
+            return NotFound();
+        return View(kayit);
+    }
+
+    // ===== Herkes: takip sorgusu =====
+
+    [HttpGet]
+    public IActionResult Sorgula(string? takipNo) =>
+        View(new SorguSayfasi(new SorguFormu { TakipNo = takipNo?.Trim().ToUpperInvariant() ?? string.Empty }, null, null));
+
+    // Telefon hanesi adres çubuğunda (URL) görünmesin diye sorgu POST ile yapılır.
+    [HttpPost]
+    [EnableRateLimiting(IstekSinirlari.Sorgu)]
+    public IActionResult Sorgula(SorguFormu form)
+    {
+        if (!ModelState.IsValid)
+            return View(new SorguSayfasi(form, null, null));
+
+        var kayit = basvurular.BasvuruGetirByTakipNo(form.TakipNo.Trim());
+        var eslesti = kayit?.Telefon is { Length: >= 4 } tel && tel[^4..] == form.TelefonSon4;
+
+        // FR-21: Hangi alanın yanlış olduğu söylenmez; tek tip yanıt.
+        return View(new SorguSayfasi(form, eslesti ? kayit : null, eslesti ? null : "Bilgiler eşleşmedi."));
+    }
+
+    // ===== Birim personeli / yönetici: işlem paneli =====
+
+    [HttpGet]
+    [Authorize(Policy = Politikalar.PersonelEkrani)]
+    public IActionResult Personel()
+    {
+        var yonetici = User.IsInRole(Roller.Yonetici);
+        var birim = ErisimKurallari.BirimiAl(User);
+        var rol = yonetici ? KullaniciRolu.Yonetici : KullaniciRolu.BirimPersoneli;
+
+        var satirlar = basvurular.TumBasvurulariGetir()
+            .Where(b => yonetici || (birim is not null && b.BirimId == birim))
+            .OrderByDescending(b => b.OlusturmaTarihi)
+            .Select(b => new PersonelSatiri(b, SonrakiDurumlar(b, rol)))
+            .ToList();
+
+        var birimAdi = yonetici
+            ? "Tüm birimler (Yönetici)"
+            : PortalSecenekleri.Kategoriler.FirstOrDefault(k => k.BirimId == birim) is { } k
+                ? PortalSecenekleri.BirimKisaAdi(k.Id)
+                : $"Birim {birim}";
+
+        return View(new PersonelPaneli(birimAdi, satirlar));
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Politikalar.PersonelEkrani)]
+    public IActionResult Guncelle(DurumFormu form)
+    {
+        var kayit = basvurular.BasvuruGetirById(form.BasvuruId);
+        if (kayit is null) return NotFound();
+
+        // H3-K1: Personel yalnız KENDİ birimine atanmış başvuruyu güncelleyebilir. Başkasınınki → 403.
+        // Birimi olmayan personel + birimi olmayan kayıt (null == null) da reddedilir.
+        var yonetici = User.IsInRole(Roller.Yonetici);
+        var birim = ErisimKurallari.BirimiAl(User);
+        if (!yonetici && (birim is null || kayit.BirimId != birim))
+            return Forbid();
+
+        if (!ModelState.IsValid)
+        {
+            TempData["PersonelHata"] = string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(h => h.ErrorMessage));
+            return RedirectToAction(nameof(Personel));
+        }
+
+        // İşlemi yapan rol FORMDAN değil OTURUMDAN alınır.
+        var sonuc = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
+        {
+            BasvuruId = kayit.Id,
+            HedefDurum = form.HedefDurum,
+            IslemYapanRol = yonetici ? KullaniciRolu.Yonetici : KullaniciRolu.BirimPersoneli,
+            Gerekce = form.Not.Trim()
+        });
+
+        TempData[sonuc.Basarili ? "PersonelMesaj" : "PersonelHata"] = sonuc.Basarili
+            ? $"{kayit.TakipNo}: durum \"{DurumGorunumu.Ad(form.HedefDurum)}\" olarak güncellendi."
+            : sonuc.Mesaj;
+        return RedirectToAction(nameof(Personel));
+    }
+
+    // ===== Yardımcılar =====
+
+    /// <summary>
+    /// Bu rolün bu kayıtta seçebileceği sonraki durumlar: servisin kullandığı GecisiDogrula ile süzülür,
+    /// böylece ekranda yalnız sunucunun kabul edeceği seçenekler çıkar. Gerekçe zorunluluğu formda (Not) karşılanır.
+    /// "Atandı" (başka birime yönlendirme) birim seçimi ister; H3-K3 #34'te eklenecek.
+    /// </summary>
+    private static IReadOnlyList<BasvuruDurumu> SonrakiDurumlar(BasvuruDetayDto kayit, KullaniciRolu rol) =>
+        Enum.GetValues<BasvuruDurumu>()
+            .Where(d => d != BasvuruDurumu.Atandi
+                && BasvuruGecisKurallari.GecisiDogrula(kayit.Durum, kayit.BirimId, new DurumGuncelleDto
+                {
+                    BasvuruId = kayit.Id,
+                    HedefDurum = d,
+                    IslemYapanRol = rol,
+                    Gerekce = "-"
+                }).Basarili)
+            .ToList();
+
+    private static string IcerikTuru(string dosyaAdi) => Path.GetExtension(dosyaAdi).ToLowerInvariant() switch
+    {
+        ".png" => "image/png",
+        ".webp" => "image/webp",
+        _ => "image/jpeg"
+    };
+
+    /// <summary>Uzantı + dosya imzası (magic byte) kontrolü (FR-13).</summary>
+    private static async Task<bool> FotografMiAsync(IFormFile dosya, CancellationToken iptal)
+    {
+        var baslik = new byte[12];
+        await using var akis = dosya.OpenReadStream();
+        var okunan = await akis.ReadAtLeastAsync(baslik, 12, throwOnEndOfStream: false, iptal);
+        if (okunan < 12) return false;
+
+        return Path.GetExtension(dosya.FileName).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => baslik[0] == 0xFF && baslik[1] == 0xD8 && baslik[2] == 0xFF,
+            ".png" => baslik.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
+            ".webp" => baslik.AsSpan(0, 4).SequenceEqual("RIFF"u8) && baslik.AsSpan(8, 4).SequenceEqual("WEBP"u8),
+            _ => false
+        };
+    }
+}

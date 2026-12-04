@@ -37,6 +37,12 @@ public static class DependencyInjection
         // Fotoğraf ve dosya depolama servisi.
         services.AddScoped<IDosyaDepolamaServisi, DosyaDepolamaServisi>();
 
+        // Başvuru servisi (H1-K3 sözleşmesi). ŞİMDİLİK bellek içi: veriler uygulama kapanınca silinir.
+        // Kişi 3 (H2-K3 #30): EF Core ile gerçek servis yazılınca bu satır
+        //   services.AddScoped<IBasvuruService, BasvuruService>();
+        // olarak değişir; ekranlar (Web/Controllers/BasvuruController.cs) değişmez.
+        services.AddSingleton<IBasvuruService, MockBasvuruService>();
+
         // Yönetim paneli istatistik servisi.
         services.AddScoped<IIstatistikServisi, SahteIstatistikServisi>();
 
