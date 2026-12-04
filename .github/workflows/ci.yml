@@ -7,13 +7,10 @@ name: CI
 
 # Ne zaman çalışsın?
 on:
-  # main dalına PR açıldığında veya PR'a yeni commit geldiğinde.
   pull_request:
-    branches: [main]
-  # main dalına doğrudan push yapıldığında.
+    branches: [main, kisi1/h2-kimlik]
   push:
     branches: [main]
-
 jobs:
   # ===== İŞ 1: Derle ve test et (gerçek SQL Server ile) =====
   build-test:
