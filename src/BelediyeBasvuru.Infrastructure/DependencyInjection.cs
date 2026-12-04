@@ -43,6 +43,9 @@ public static class DependencyInjection
         // olarak değişir; ekranlar (Web/Controllers/BasvuruController.cs) değişmez.
         services.AddSingleton<IBasvuruService, MockBasvuruService>();
 
+        // Başvuru denetim izi (H6-K1): oluşturma ve durum değişiklikleri DenetimKayitlari tablosuna yazılır.
+        services.AddScoped<IBasvuruDenetimi, BasvuruDenetimi>();
+
         // Yönetim paneli istatistik servisi.
         services.AddScoped<IIstatistikServisi, SahteIstatistikServisi>();
 
