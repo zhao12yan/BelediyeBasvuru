@@ -1,0 +1,324 @@
+@model BasvuruFormu
+@*
+    K2 (Süleyman Aydoğdu) portal tasarımı → Razor. 4 adımlı form tek <form>'dur; adımlar arasında
+    wwwroot/js/portal.js gezdirir. Form /Basvuru/Olustur'a POST edilir; doğrulamanın esası sunucudadır.
+    JS kapalıysa tüm adımlar alt alta görünür ve form yine çalışır (adımlar "d-none" ile JS'te gizlenir).
+*@
+@{
+    ViewData["Title"] = "Başvuru Oluştur";
+    ViewData["TamGenislik"] = true;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
+}
+
+<div class="portal">
+    <div class="hero-banner text-center">
+        <div class="container">
+            <h1 class="fw-bold mb-2 h2">Batman İçin Birlikte Çözüyoruz</h1>
+            <p class="lead mb-0 fs-6">Talep, şikayet ve önerilerinizi anında iletin, sürecinizi şeffaf bir şekilde takip edin.</p>
+        </div>
+    </div>
+
+    <div class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 col-xl-9">
+                <div id="basvuru-kart" class="main-card">
+                    <div class="card-header-bm d-flex justify-content-between align-items-center">
+                        <div>
+                            <h2 class="fw-bold mb-1 h4 baslik-renk">Yeni Şikayet / Talep Oluştur</h2>
+                            <p class="text-muted small mb-0">Lütfen aşağıdaki 4 adımlı formu eksiksiz doldurunuz.</p>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary d-none d-md-inline-block" asp-action="Sorgula">
+                            <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i> Başvuru Sorgula
+                        </a>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5">
+                        <ol class="wizard-steps list-unstyled" aria-label="Form adımları">
+                            <li class="wizard-progress-bar" id="wizard-progress" aria-hidden="true"></li>
+                            <li class="step-item active" id="step-indicator-1" aria-current="step">
+                                <div class="step-bubble">1</div>
+                                <div class="step-title">Kategori &amp; Detay</div>
+                            </li>
+                            <li class="step-item" id="step-indicator-2">
+                                <div class="step-bubble">2</div>
+                                <div class="step-title">Konum &amp; İletişim</div>
+                            </li>
+                            <li class="step-item" id="step-indicator-3">
+                                <div class="step-bubble">3</div>
+                                <div class="step-title">Fotoğraf Yükleme</div>
+                            </li>
+                            <li class="step-item" id="step-indicator-4">
+                                <div class="step-bubble">4</div>
+                                <div class="step-title">Özet &amp; Onay</div>
+                            </li>
+                        </ol>
+
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                        @if (!ViewData.ModelState.IsValid)
+                        {
+                            <div class="alert alert-warning small" role="alert">
+                                Formda düzeltilmesi gereken alanlar var. Güvenlik gereği seçtiğiniz fotoğraflar yeniden eklenmelidir.
+                            </div>
+                        }
+
+                        @* enctype: fotoğraf dosyaları için gerekli. Antiforgery belirteci form tag helper'ı ile otomatik eklenir. *@
+                        <form id="basvuruForm" asp-action="Olustur" method="post" enctype="multipart/form-data" novalidate>
+
+                            @* ADIM 1: KATEGORİ & DETAY *@
+                            <fieldset class="wizard-step-content" id="step-content-1" data-step="1">
+                                <legend class="visually-hidden">Adım 1: Kategori ve detay</legend>
+                                <div class="alert alert-info d-flex align-items-center mb-4">
+                                    <i class="fa-solid fa-circle-info fs-4 me-3" aria-hidden="true"></i>
+                                    <div>Şikayetinizin doğru birime zamanında yönlendirilebilmesi için ilgili kategoriyi doğru seçtiğinizden emin olunuz.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label asp-for="KategoriId" class="form-label fw-semibold">Başvuru Kategorisi <span class="text-danger">*</span></label>
+                                    <select asp-for="KategoriId" class="form-select form-select-lg"
+                                            asp-items="@(new SelectList(PortalSecenekleri.Kategoriler, nameof(Kategori.Id), nameof(Kategori.Ad)))">
+                                        <option value="">Lütfen bir kategori seçiniz...</option>
+                                    </select>
+                                    <span asp-validation-for="KategoriId"></span>
+                                    <div class="invalid-feedback">Lütfen geçerli bir başvuru kategorisi seçiniz.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label asp-for="Baslik" class="form-label fw-semibold">Başvuru Başlığı <span class="text-danger">*</span></label>
+                                    <input asp-for="Baslik" class="form-control form-control-lg" maxlength="120"
+                                           placeholder="Örn: Gültepe Mah. 4022 Sokak Su Patlağı Arızası" />
+                                    <div class="d-flex justify-content-between mt-1">
+                                        <small class="text-muted">En az 5, en fazla 120 karakter girebilirsiniz.</small>
+                                        <small class="text-muted" id="baslik-char-count">0/120</small>
+                                    </div>
+                                    <span asp-validation-for="Baslik"></span>
+                                    <div class="invalid-feedback">Başlık 5 ile 120 karakter arasında olmalıdır.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label asp-for="Aciklama" class="form-label fw-semibold">Başvuru Detayı / Açıklama <span class="text-danger">*</span></label>
+                                    <textarea asp-for="Aciklama" class="form-control" rows="5" maxlength="2000"
+                                              placeholder="Sorunun oluştuğu yer, zaman ve detaylar hakkında ayrıntılı bilgi veriniz..."></textarea>
+                                    <div class="d-flex justify-content-between mt-1">
+                                        <small class="text-muted">En az 20, en fazla 2000 karakter girebilirsiniz.</small>
+                                        <small class="text-muted" id="aciklama-char-count">0/2000</small>
+                                    </div>
+                                    <span asp-validation-for="Aciklama"></span>
+                                    <div class="invalid-feedback">Açıklamanız en az 20 karakter olmalıdır.</div>
+                                </div>
+
+                                <div class="d-flex justify-content-end pt-3 border-top">
+                                    <button type="button" class="btn btn-bm-primary" data-adim="2">
+                                        Konum Seçimine İlerle <i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </fieldset>
+
+                            @* ADIM 2: KONUM & İLETİŞİM *@
+                            <fieldset class="wizard-step-content" id="step-content-2" data-step="2">
+                                <legend class="visually-hidden">Adım 2: Konum ve iletişim</legend>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label asp-for="MahalleId" class="form-label fw-semibold">Mahalle / Bölge Seçiniz <span class="text-danger">*</span></label>
+                                        <select asp-for="MahalleId" class="form-select form-select-lg">
+                                            <option value="">Mahalle Seçiniz...</option>
+                                            @foreach (var m in PortalSecenekleri.Mahalleler)
+                                            {
+                                                <option value="@m.Id" selected="@(Model.MahalleId == m.Id)">@m.Ad</option>
+                                            }
+                                        </select>
+                                        <span asp-validation-for="MahalleId"></span>
+                                        <div class="invalid-feedback">Lütfen bağlı mahalle/ilçe bilgisini seçiniz.</div>
+                                    </div>
+
+                                    <div class="col-md-6 mb-3">
+                                        <label asp-for="AdresTarifi" class="form-label fw-semibold">Açık Adres / Cadde ve Sokak Tarifi</label>
+                                        <input asp-for="AdresTarifi" class="form-control form-control-lg" maxlength="500"
+                                               placeholder="Örn: Atatürk Bulvarı, Kültür Camii Karşısı No:14" />
+                                        <span asp-validation-for="AdresTarifi"></span>
+                                    </div>
+
+                                    <div class="col-md-6 mb-3">
+                                        <label asp-for="Telefon" class="form-label fw-semibold">Cep Telefonu <span class="text-danger">*</span></label>
+                                        <input asp-for="Telefon" class="form-control form-control-lg" type="tel" inputmode="numeric"
+                                               maxlength="11" autocomplete="tel" placeholder="05XXXXXXXXX" aria-describedby="telefon-yardim" />
+                                        <small class="text-muted" id="telefon-yardim">Başvurunuzu sorgularken bu numaranın son 4 hanesi sorulur.</small>
+                                        <span asp-validation-for="Telefon"></span>
+                                        <div class="invalid-feedback">Cep telefonunu 05XXXXXXXXX biçiminde, 11 hane yazınız.</div>
+                                    </div>
+                                </div>
+
+                                <div class="card border-0 bg-light p-4 rounded-3 mb-4 border-start border-4 border-primary">
+                                    <div class="d-flex align-items-center mb-3">
+                                        <div class="bg-primary text-white p-3 rounded-circle me-3">
+                                            <i class="fa-solid fa-city fs-3" aria-hidden="true"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="fw-bold text-dark mb-1 h5">Batman Belediyesi Hizmet Bölgesi Bilgisi</h3>
+                                            <p class="text-muted small mb-0">Başvurunuz, seçtiğiniz kategorinin sorumlu birimine otomatik yönlendirilir.</p>
+                                        </div>
+                                    </div>
+                                    <div class="row g-3 mt-1">
+                                        <div class="col-md-4">
+                                            <div class="p-3 bg-white rounded border text-center">
+                                                <i class="fa-solid fa-building-flag text-warning fs-4 mb-2" aria-hidden="true"></i>
+                                                <div class="small text-muted">Sorumlu Bölge Ekibi</div>
+                                                <div class="fw-bold text-dark" id="info-bolge-ekibi">Batman Merkez Ekipleri</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="p-3 bg-white rounded border text-center">
+                                                <i class="fa-solid fa-clock-rotate-left text-success fs-4 mb-2" aria-hidden="true"></i>
+                                                <div class="small text-muted">Ortalama Müdahale Süresi</div>
+                                                <div class="fw-bold text-dark">24 - 48 Saat</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="p-3 bg-white rounded border text-center">
+                                                <i class="fa-solid fa-headset text-primary fs-4 mb-2" aria-hidden="true"></i>
+                                                <div class="small text-muted">İletişim &amp; Çağrı Merkezi</div>
+                                                <div class="fw-bold text-dark">Alo 153 / Beyaz Masa</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between pt-3 border-top">
+                                    <button type="button" class="btn btn-outline-secondary" data-adim="1">
+                                        <i class="fa-solid fa-arrow-left me-2" aria-hidden="true"></i> Geri (Kategori)
+                                    </button>
+                                    <button type="button" class="btn btn-bm-primary" data-adim="3">
+                                        Fotoğraf Adımına İlerle <i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </fieldset>
+
+                            @* ADIM 3: FOTOĞRAF YÜKLEME (isteğe bağlı) *@
+                            <fieldset class="wizard-step-content" id="step-content-3" data-step="3">
+                                <legend class="visually-hidden">Adım 3: Fotoğraflar</legend>
+                                <div class="alert alert-warning d-flex align-items-center mb-4">
+                                    <i class="fa-solid fa-triangle-exclamation fs-4 me-3" aria-hidden="true"></i>
+                                    <div>Olay veya arıza yerini belirten <strong>en fazla 3 adet fotoğraf</strong> yükleyebilirsiniz. Görseller ekiplerin müdahalesini hızlandırır.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <div class="dropzone-area" id="dropzone" role="button" tabindex="0" aria-describedby="foto-bicim">
+                                        <i class="fa-solid fa-cloud-arrow-up fs-1 text-secondary mb-2" aria-hidden="true"></i>
+                                        <div class="fw-bold mb-1">Fotoğrafları Sürükleyip Bırakın veya Tıklayın</div>
+                                        <p class="text-muted small mb-2" id="foto-bicim">Desteklenen Formatlar: JPG, PNG, WebP (Maksimum 5MB / dosya)</p>
+                                        <span class="btn btn-sm btn-outline-primary mt-1">Dosya Seç</span>
+                                    </div>
+                                    @* JS kapalıysa doğrudan bu alan kullanılır; JS açıkken gizlenir ve sürükle-bırak ile doldurulur. *@
+                                    <input type="file" id="Fotograflar" name="Fotograflar" class="form-control mt-2" multiple
+                                           accept="image/jpeg,image/png,image/webp" />
+                                    <span asp-validation-for="Fotograflar"></span>
+                                    <div class="alert alert-warning small mt-2 mb-0 d-none" id="foto-uyari" role="alert"></div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <div class="form-label fw-semibold">Yüklenen Fotoğraflar (<span id="photo-count">0</span>/3)</div>
+                                    <div class="row g-3" id="photo-preview-grid">
+                                        <div class="col-12 text-muted small text-center py-3 bg-light rounded border">Henüz fotoğraf eklenmedi. (İsteğe bağlı)</div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between pt-3 border-top">
+                                    <button type="button" class="btn btn-outline-secondary" data-adim="2">
+                                        <i class="fa-solid fa-arrow-left me-2" aria-hidden="true"></i> Geri (Konum)
+                                    </button>
+                                    <button type="button" class="btn btn-bm-primary" data-adim="4">
+                                        Özet ve Onay Adımı <i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </fieldset>
+
+                            @* ADIM 4: ÖZET & ONAY *@
+                            <fieldset class="wizard-step-content" id="step-content-4" data-step="4">
+                                <legend class="h5 fw-bold mb-3">Başvuru Bilgileri Özeti</legend>
+                                <div class="card bg-light border-0 mb-4">
+                                    <div class="card-body p-4">
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <small class="text-muted d-block">Kategori</small>
+                                                <span class="fw-semibold text-dark" id="summary-kategori">-</span>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <small class="text-muted d-block">Mahalle / Adres</small>
+                                                <span class="fw-semibold text-dark" id="summary-mahalle">-</span>
+                                            </div>
+                                            <div class="col-12">
+                                                <small class="text-muted d-block">Başvuru Başlığı</small>
+                                                <span class="fw-semibold text-dark" id="summary-baslik">-</span>
+                                            </div>
+                                            <div class="col-12">
+                                                <small class="text-muted d-block">Detaylı Açıklama</small>
+                                                <p class="bg-white p-3 rounded border text-secondary small mb-0 ozet-metin" id="summary-aciklama">-</p>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <small class="text-muted d-block">Cep Telefonu</small>
+                                                <span class="font-monospace small text-dark" id="summary-telefon">-</span>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <small class="text-muted d-block">Eklenecek Fotoğraflar</small>
+                                                <span class="badge bg-secondary" id="summary-photo-count">0 Adet Fotoğraf</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-check mb-4">
+                                    <input asp-for="KvkkOnayi" class="form-check-input" />
+                                    <label asp-for="KvkkOnayi" class="form-check-label small">
+                                        Başvurumun Batman Belediyesi tarafından 6698 sayılı KVKK Aydınlatma Metni kapsamında işlenmesini ve
+                                        tarafıma SMS/E-Posta ile bilgilendirme yapılmasını onaylıyorum. <span class="text-danger">*</span>
+                                    </label>
+                                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#kvkkModal">
+                                        Aydınlatma metnini oku
+                                    </button>
+                                    <span asp-validation-for="KvkkOnayi"></span>
+                                    <div class="invalid-feedback">Devam etmek için KVKK onayını kabul etmeniz gerekmektedir.</div>
+                                </div>
+
+                                <div class="d-flex justify-content-between pt-3 border-top">
+                                    <button type="button" class="btn btn-outline-secondary" data-adim="3">
+                                        <i class="fa-solid fa-arrow-left me-2" aria-hidden="true"></i> Geri (Fotoğraf)
+                                    </button>
+                                    <button type="submit" class="btn btn-bm-secondary px-4 btn-lg" id="gonder-dugmesi">
+                                        <i class="fa-solid fa-paper-plane me-2" aria-hidden="true"></i> Başvuruyu Tamamla ve Gönder
+                                    </button>
+                                </div>
+                            </fieldset>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="kvkkModal" tabindex="-1" aria-labelledby="kvkkModalBaslik" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fw-bold h5" id="kvkkModalBaslik">KVKK Aydınlatma Metni</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body small">
+                    <p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca kişisel verilerinizin güvenliğine ve gizliliğine önem veriyoruz.</p>
+                    <p><strong>1. Verilerin İşlenme Amacı:</strong> Şikayet ve taleplerinizin kayıt altına alınması, ilgili birimlere atanması, çözüm süreçlerinin yürütülmesi ve tarafınıza bilgi verilmesi.</p>
+                    <p><strong>2. Verilerin Aktarımı:</strong> Verileriniz yasal zorunluluklar dışında üçüncü kişilerle paylaşılmaz.</p>
+                    <p class="mb-0"><strong>3. Haklarınız:</strong> Kanunun 11. maddesi uyarınca verilerinizin durumunu öğrenme hakkına sahipsiniz. Ayrıntı: <a asp-controller="Home" asp-action="Privacy">KVKK / Gizlilik</a>.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/portal.js" asp-append-version="true"></script>
+}

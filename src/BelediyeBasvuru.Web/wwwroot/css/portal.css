@@ -1,0 +1,265 @@
+/* K2 (Süleyman Aydoğdu) vatandaş portalı tasarımı — Views/Basvuru/*.cshtml.
+   Sitenin geri kalanını etkilemesin diye tüm kurallar .portal altında. */
+
+.portal {
+    --bm-primary: #003366;
+    --bm-primary-dark: #002244;
+    --bm-secondary: #008080;
+    --bm-accent: #e67e22;
+    --bm-light-bg: #f4f6f9;
+    background-color: var(--bm-light-bg);
+    color: #333;
+    padding-bottom: 3rem;
+}
+
+/* Üst bant */
+.portal .hero-banner {
+    background: linear-gradient(135deg, rgba(0, 51, 102, 0.92), rgba(0, 128, 128, 0.85)),
+        url('../img/anasayfa/batman-panorama.jpg') center/cover no-repeat;
+    color: #fff;
+    padding: 40px 0;
+    border-bottom: 4px solid var(--bm-secondary);
+}
+
+/* Adım göstergesi */
+.portal .wizard-steps {
+    display: flex;
+    justify-content: space-between;
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.portal .wizard-steps::before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background-color: #dee2e6;
+    z-index: 1;
+}
+
+.portal .wizard-progress-bar {
+    position: absolute;
+    top: 22px;
+    left: 0;
+    width: 0;
+    height: 3px;
+    background-color: var(--bm-secondary);
+    z-index: 1;
+    transition: width 0.3s ease;
+}
+
+.portal .step-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+}
+
+.portal .step-bubble {
+    position: relative;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background-color: #fff;
+    border: 3px solid #dee2e6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #6c757d;
+    transition: all 0.3s ease;
+}
+
+.portal .step-item.active .step-bubble {
+    border-color: var(--bm-secondary);
+    background-color: var(--bm-secondary);
+    color: #fff;
+    box-shadow: 0 0 0 5px rgba(0, 128, 128, 0.2);
+}
+
+.portal .step-item.completed .step-bubble {
+    border-color: var(--bm-primary);
+    background-color: var(--bm-primary);
+    color: #fff;
+}
+
+.portal .step-title {
+    font-size: 0.825rem;
+    margin-top: 8px;
+    font-weight: 600;
+    color: #6c757d;
+    text-align: center;
+}
+
+.portal .step-item.active .step-title,
+.portal .step-item.completed .step-title {
+    color: var(--bm-primary);
+}
+
+/* Kart */
+.portal .main-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    background: #fff;
+    overflow: hidden;
+}
+
+.portal .card-header-bm {
+    background-color: #fff;
+    border-bottom: 1px solid #edf2f7;
+    padding: 20px 30px;
+}
+
+.portal .card-header-bm.koyu {
+    background-color: #212529;
+    color: #fff;
+}
+
+.portal .baslik-renk {
+    color: var(--bm-primary);
+}
+
+/* Sunucudan dönen alan hataları (asp-validation-for / input-validation-error) */
+.portal .input-validation-error {
+    border-color: #dc3545;
+}
+
+.portal .field-validation-error {
+    display: block;
+    color: #dc3545;
+    font-size: 0.875em;
+    margin-top: 0.25rem;
+}
+
+/* Fotoğraf bırakma alanı */
+.portal .dropzone-area {
+    border: 2px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 30px 20px;
+    text-align: center;
+    background-color: #f8fafc;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.portal .dropzone-area:hover,
+.portal .dropzone-area.dragover,
+.portal .dropzone-area:focus-visible {
+    border-color: var(--bm-secondary);
+    background-color: #f0fdfa;
+}
+
+.portal .image-preview-card {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 110px;
+    border: 1px solid #e2e8f0;
+}
+
+.portal .image-preview-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.portal .image-preview-card .remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(220, 53, 69, 0.9);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* Takip zaman çizelgesi */
+.portal .timeline {
+    position: relative;
+    padding-left: 30px;
+    margin-top: 20px;
+}
+
+.portal .timeline::before {
+    content: '';
+    position: absolute;
+    left: 11px;
+    top: 5px;
+    bottom: 5px;
+    width: 3px;
+    background: #e2e8f0;
+}
+
+.portal .timeline-item {
+    position: relative;
+    margin-bottom: 25px;
+}
+
+.portal .timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -30px;
+    top: 0;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #cbd5e1;
+    z-index: 2;
+}
+
+.portal .timeline-item.completed::before {
+    border-color: #198754;
+    background: #198754;
+}
+
+.portal .timeline-item.current::before {
+    border-color: var(--bm-secondary);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(0, 128, 128, 0.2);
+}
+
+.portal .timeline-item.rejected::before {
+    border-color: #dc3545;
+    background: #dc3545;
+}
+
+.portal .timeline-item.pending {
+    opacity: 0.55;
+}
+
+/* Düğmeler */
+.portal .btn-bm-primary,
+.portal .btn-bm-secondary {
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    font-weight: 600;
+    border-radius: 6px;
+}
+
+.portal .btn-bm-primary { background-color: var(--bm-primary); }
+.portal .btn-bm-primary:hover { background-color: var(--bm-primary-dark); color: #fff; }
+.portal .btn-bm-secondary { background-color: var(--bm-secondary); }
+.portal .btn-bm-secondary:hover { background-color: #006666; color: #fff; }
+
+.portal .ozet-metin {
+    white-space: pre-line;
+}
+
+@media (max-width: 576px) {
+    .portal .step-title { display: none; }
+    .portal .card-header-bm { padding: 15px 20px; }
+}
