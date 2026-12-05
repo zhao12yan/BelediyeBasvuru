@@ -49,6 +49,7 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                         .HasColumnType("float");
 
                     b.Property<string>("Durum")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(30)

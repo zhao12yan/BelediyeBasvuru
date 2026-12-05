@@ -25,6 +25,10 @@
                             : "Başvurunuz kaydedildi; ilgili birime atanmak üzere sırada bekliyor.")
                     </p>
 
+                    @if (TempData["BasvuruBilgi"] is string bilgi)
+                    {
+                        <div class="alert alert-info small" role="status">@bilgi</div>
+                    }
                     <div class="bg-light p-3 rounded border mb-4">
                         <small class="text-muted d-block mb-1">BAŞVURU TAKİP NUMARANIZ</small>
                         <div class="fw-bold text-primary font-monospace mb-0 h3" id="takip-no">@Model.TakipNo</div>

@@ -1,27 +1,42 @@
-# BelediyeBaşvuru · Ara sürüm raporu
+# BelediyeBaşvuru · %60 ara sürüm raporu
 
-**21 Kasım 2026 · Buğra Doğan · 7 Aralık kontrolü için çalışma sürümü**
+**5 Aralık 2026 · Kontrol 2 (sunum: 7 Aralık 2026) · `main`**
+
+> Önceki sürüm (21 Kasım) yalnız kimlik ve hesap yönetimini anlatıyordu. Bu sürüm, beş kişinin
+> PR #58–#76 ile birleşen ortak çalışmasını ve 5 Aralık'taki doğrulamayı özetler. Ayrıntılı rapor:
+> [proje-raporu.md](proje-raporu.md).
 
 ## Çalışan bölüm
 
-Kullanıcılar Identity ile kayıt olabilir, giriş yapabilir ve çıkış yapabilir. Vatandaş, birim personeli ve yönetici rolleri migration ile oluşturulur. Yönetici, başka bir hesabın rolünü ve personel birimini değiştirip hesabı devre dışı bırakabilir. Değişiklik, yetki kaydı ve denetim satırı birlikte kaydedilir. Mevcut hesaplar yükseltmede etkin kalır. Hesap durumunun değişmesi önceki oturumu geçersiz kılar.
+| Akış | Durum | Kanıt |
+|---|---|---|
+| Kayıt / giriş / çıkış, 3 rol (Vatandaş, Birim Personeli, Yönetici) | Çalışıyor | `KimlikTestleri`, PR #59 |
+| Vatandaş 4 adımlı başvuru formu: kategori, harita (Leaflet), adres, telefon, en çok 3 fotoğraf, KVKK | Çalışıyor, veritabanına kalıcı | PR #70, #73, #75; `BasvuruPortaliTestleri` |
+| Otomatik atama: kategori → birim (Sistem rolüyle) | Çalışıyor | 5 kategori × 5 birim testi |
+| Personel paneli: yalnız kendi birimi, fotoğraf, geçmiş, durum güncelleme | Çalışıyor | PR #71–#72; 403 testleri |
+| Eşzamanlı güncelleme koruması ve çift gönderim koruması | Çalışıyor | Bu sürüm; test-raporu §2 |
+| Girişsiz sorgu: takip no + telefon son 4 hane; personel notu gizli | Çalışıyor | PR #70, #76 |
+| Başvurularım + Detay (sahiplik kontrollü) | Çalışıyor | PR #73, #76 |
+| Yönetim paneli G1–G5 gerçek verilerden | Çalışıyor | PR #74 |
+| Denetim izi: her durum değişikliği kim / ne zaman / eski–yeni / IP | Çalışıyor | `DenetimKayitlari` tablosu |
 
 ## Doğrulama
 
-Windows'ta ayrı bir proje kopyası, .NET SDK 10.0.402 ve Release yapılandırması kullanıldı. Derleme hatasız tamamlandı. VSTest testhost bağlantısı bu ortamda zaman aşımına uğradığı için aynı test derlemesi xUnit yürütücüsüyle işlem içinde çalıştırıldı. 41 testin 40'ı geçti. Gerçek SQL Server testi bağlantı verilmediği için atlandı. LocalDB örneği sistem kayıtlarına erişemedi. EF model denetimi bekleyen değişiklik bulmadı ve SQL Server için tekrar çalıştırılabilir migration betiği üretildi. Docker ve SQL yedekten dönüş provası için CI sonucu bekleniyor.
+- **178 otomatik test**, LocalDB (gerçek SQL Server) ile 178/178 geçti. CI: GitHub Actions + SQL Server 2022 konteyneri + temiz Docker compose kurulumu yeşil.
+- Elle uçtan uca deneme: vatandaş başvurusu → uygulama yeniden başlatıldı → kayıt duruyor → personel "İşlemde" yaptı → girişsiz sorguda güncel durum, personel notu görünmüyor.
+- 375 px genişlikte ana sayfa, form, Başvurularım, Detay ve Sorgu sayfalarında yatay taşma yok.
 
-## Ortak sürümün açık işleri
+## Açık kalanlar (%100 artımı, son teslim 21 Aralık)
 
-| Sahip | Beklenen teslim | Aynı sürümde tekrar denenecek işlem |
-|---|---|---|
-| Buğra | #58–61 için kod incelemesi ve CI, kurulum provası | Boş veritabanına kurulumdan sonra üç ayrı rolle giriş |
-| Süleyman | #21 vatandaş ekranlarının gerçek giriş ve başvuruya bağlantısı | Formu gönder, sayfayı kapatıp aynı başvuruyu yeniden aç |
-| Ahmet | Kalıcı başvuru servisi, otomatik atama ve geçmiş | Kayıt oluştur, birime ata, durum değişikliğini yeniden sorgula |
-| Yusuf | #19 ortak şema, güvenli dosya ve birim ekranı | Kendi birimindeki kaydı aç, başka birimin kaydına erişimin reddedildiğini doğrula |
-| Serhat | G1–G5 ve uçtan uca kabul raporu | Yeni başvurunun panelde sayıldığını doğrula ve sonucu aynı commit ile kaydet |
-
-Birleşme denemesinde #21 için Program.cs ve ortak sayfa düzeni, #19 için Program.cs, durum enum'u ve EF model snapshot'ı çakıştı. Kimlik migration zinciri ve politika tanımları korunmalı. Veri kaydının aynı veritabanında tamamlandığı, yüklenen dosyanın yetkiyle okunduğu ve yönetim panelinin bu kaydı saydığı birlikte gösterildiğinde %60 paket bu sonuçlarla güncellenebilir.
+| Konu | Sahip |
+|---|---|
+| Gerçek kullanıcılarla kabul testi (UAT) | Süleyman + Serhat (#45) |
+| Personel ekranında başka birime yönlendirme seçeneği (kurallar hazır) | Ahmet |
+| Bildirimler, ileri istatistikler (G6–G9) | Ahmet, Yusuf, Serhat |
+| Kullanıcı kılavuzu, nihai rapor, yedekten dönüş provası | Buğra, Serhat |
 
 ## Teslim içeriği
 
-[Kurulum ve bakım](../kilavuz/kurulum-bakim.md) · [Demo adımları](../test/kontrol2-demo.md) · [Ara sunum](ara-sunum.html) · [Görev takvimi](../planlama/gantt-v3.md). H7 final paketi için Serhat'ın nihai raporu, kullanıcı kılavuzu, dosyalarla birlikte geri dönüş provası ve üç rolün ortak sürümde kabulü bekleniyor.
+[Ayrıntılı proje raporu](proje-raporu.md) · [Sunum](sunum.md) · [Soru-cevap provası](soru-cevap.md) ·
+[Kurulum ve bakım](../kilavuz/kurulum-bakim.md) · [Demo adımları](../test/kontrol2-demo.md) ·
+[Test raporu](../test/test-raporu.md) · [Görev takvimi](../planlama/gantt-v3.md)

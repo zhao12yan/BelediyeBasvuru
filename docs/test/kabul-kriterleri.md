@@ -22,7 +22,7 @@
 | K100-01 | Gelişmiş durum akışı (yeniden açma / reddetme gerekçeleri) ve bildirimler | K3, K4 | Durum geçmişi + bildirim servisi testleri | Artım 2 (%100) |
 | K100-02 | İleri istatistikler (G6 ortalama çözülme, G7 SLA ihlal, G8 birim performansı, G9 yeniden açılma) | K5 | `IIstatistikServisi` birim ve SQL testleri | Artım 2 (%100) |
 | K100-03 | Tam güvenlik doğrulaması (GG-01..GG-14: hesap kilitleme, CSRF, XSS, SQLi, dosya sınırı) | K1, K5 | `GuvenlikTestleri` + manuel kontrol | Artım 2 (%100) |
-| K100-04 | Eşzamanlı güncelleme koruması ve kapsamlı örnek veri | K4 (#38) | Çakışma/concurrency testi | Artım 2 (%100) |
+| K100-04 | Eşzamanlı güncelleme koruması ve kapsamlı örnek veri | K4 (#38) | Çakışma/concurrency testi — **koruma ve testler 05.12'de öne alındı** (test-raporu §2, TS-EZ-1/2, TS-CG-1/2); kapsamlı örnek veri bekliyor | Artım 2 (%100) |
 | K100-05 | Mobil uyum, UAT ve nihai teslim provası | K2, K5, K1 | Uçtan uca tarayıcı senaryosu + `test-raporu.md` | Artım 2 (%100) |
 
 ## 3. Ortak Test Verisi Tablosu

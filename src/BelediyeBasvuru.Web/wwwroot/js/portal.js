@@ -297,6 +297,7 @@
             const yaz = (id, deger) => { document.getElementById(id).textContent = deger || '-'; };
 
             document.getElementById('proc-id').value = d.id;
+            document.getElementById('proc-gorulen-durum').value = d.durumKodu;
             yaz('proc-takipNo', d.takip);
             yaz('proc-vatandas', d.vatandas);
             yaz('proc-kategori-mahalle', d.kategori + ' / ' + d.mahalle);

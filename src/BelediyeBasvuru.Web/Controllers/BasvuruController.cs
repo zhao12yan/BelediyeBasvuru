@@ -35,6 +35,7 @@ public class BasvuruController(
     private const int EnFazlaFotograf = 3;
     private const long EnBuyukFotograf = 5 * 1024 * 1024;
     private const string SistemKimligi = "Sistem";
+    private static readonly TimeSpan CiftGonderimPenceresi = TimeSpan.FromMinutes(2);
 
     // ===== Vatandaş: başvuru oluştur =====
 
@@ -80,6 +81,16 @@ public class BasvuruController(
         if (!ModelState.IsValid || kategori is null || mahalle is null)
         {
             return View(form);
+        }
+
+        // Çift gönderim koruması (#37/#38): tarayıcıda düğme zaten kilitlenir (portal.js); sunucu da aynı
+        // vatandaşın 2 dakika içindeki aynı başlık + açıklamalı ikinci gönderimini yeni kayıt saymaz.
+        var oncekiKayit = basvurular.YakinZamandaAyniBasvuru(
+            kullanicilar.GetUserId(User)!, form.Baslik, form.Aciklama, CiftGonderimPenceresi);
+        if (oncekiKayit is not null)
+        {
+            TempData["BasvuruBilgi"] = "Bu başvuru az önce alınmıştı; ikinci kez kaydedilmedi.";
+            return RedirectToAction(nameof(Basarili), new { takipNo = oncekiKayit.TakipNo });
         }
 
         // Fotoğrafları web kökü dışına GUID adla kaydet (FR-13). Biri başarısız olursa kaydedilenleri geri al.
@@ -292,7 +303,9 @@ public class BasvuruController(
             BasvuruId = kayit.Id,
             HedefDurum = form.HedefDurum,
             IslemYapanRol = yonetici ? KullaniciRolu.Yonetici : KullaniciRolu.BirimPersoneli,
-            Gerekce = gerekce
+            Gerekce = gerekce,
+            // H3-K4 (#38): personelin gördüğü durum; bu arada değiştiyse servis reddeder.
+            BeklenenDurum = form.GorulenDurum
         });
 
         if (sonuc.Basarili)

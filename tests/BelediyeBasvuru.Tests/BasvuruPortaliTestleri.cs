@@ -78,11 +78,15 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         string.Join(" | ", Regex.Matches(await yanit.Content.ReadAsStringAsync(), "field-validation-error[^>]*>([^<]*)<")
             .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
 
+    // Açıklamanın sonundaki sayaç her çağrıyı farklı başvuru yapar: aynı metin 2 dakika içinde tekrar
+    // gönderilirse çift gönderim koruması (#38) yeni kayıt açmaz.
+    private static int _sayac;
+
     private static Dictionary<string, string> GecerliAlanlar(int kategori = 1, string telefon = "05321234567") => new()
     {
         ["KategoriId"] = kategori.ToString(),
         ["Baslik"] = "Kaldırımda çökme var",
-        ["Aciklama"] = "Okul önündeki kaldırım taşları çökmüş, yayalar için tehlikeli.",
+        ["Aciklama"] = $"Okul önündeki kaldırım taşları çökmüş, yayalar için tehlikeli. ({Interlocked.Increment(ref _sayac)})",
         ["MahalleId"] = "102",
         ["AdresTarifi"] = "Okul karşısı",
         ["Telefon"] = telefon,
@@ -355,13 +359,18 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         return istemci;
     }
 
-    private static Task<HttpResponseMessage> GuncelleAsync(HttpClient istemci, int id, BasvuruDurumu hedef, string not = "Saha ekibi yönlendirildi.") =>
-        FormYardimcisi.GonderAsync(istemci, "/Basvuru/Personel", "/Basvuru/Guncelle", new Dictionary<string, string>
+    private static Task<HttpResponseMessage> GuncelleAsync(HttpClient istemci, int id, BasvuruDurumu hedef,
+        string not = "Saha ekibi yönlendirildi.", BasvuruDurumu? gorulen = null)
+    {
+        var alanlar = new Dictionary<string, string>
         {
             ["BasvuruId"] = id.ToString(),
             ["HedefDurum"] = ((int)hedef).ToString(),
             ["Not"] = not
-        });
+        };
+        if (gorulen.HasValue) alanlar["GorulenDurum"] = gorulen.Value.ToString();
+        return FormYardimcisi.GonderAsync(istemci, "/Basvuru/Personel", "/Basvuru/Guncelle", alanlar);
+    }
 
     [Fact]
     public async Task Personel_YalnizKendiBiriminiGorur()
@@ -398,6 +407,45 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Redirect, islemde.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, cozuldu.StatusCode);
         Assert.Equal(BasvuruDurumu.Cozuldu, Servisle(s => s.BasvuruGetirById(kayit.Id))!.Durum);
+    }
+
+    [Fact]
+    public async Task Guncelle_EskiEkrandanGelenIkinciIslem_ReddedilirVeDenetimeYazilmaz()
+    {
+        // H3-K4 (#38): iki personel aynı kaydı "Birime Atandı" iken açtı. İlki "İşlemde" yaptı;
+        // ikincisinin eski ekrandan gönderdiği "Reddedildi" sessizce üzerine yazılmamalı.
+        var kayit = await YeniBasvuruAsync(kategori: 1);
+        var birinci = await PersonelAsync();
+        var ikinci = await PersonelAsync();
+
+        await GuncelleAsync(birinci, kayit.Id, BasvuruDurumu.Islemde, gorulen: BasvuruDurumu.Atandi);
+        var yanit = await GuncelleAsync(ikinci, kayit.Id, BasvuruDurumu.Reddedildi, "Mükerrer başvuru.", gorulen: BasvuruDurumu.Atandi);
+        var panel = await MetinAsync(await ikinci.GetAsync("/Basvuru/Personel"));
+
+        Assert.Equal(HttpStatusCode.Redirect, yanit.StatusCode);
+        Assert.Equal(BasvuruDurumu.Islemde, Servisle(s => s.BasvuruGetirById(kayit.Id))!.Durum);
+        Assert.Contains("başka biri tarafından güncellendi", panel);
+        using var kapsam = factory.Services.CreateScope();
+        var gecmis = await kapsam.ServiceProvider.GetRequiredService<IBasvuruDenetimi>().GecmisAsync(kayit.TakipNo);
+        Assert.DoesNotContain(gecmis, g => g.Iz.Durum == BasvuruDurumu.Reddedildi);
+    }
+
+    [Fact]
+    public async Task Olustur_AyniBasvuruIkinciKezGonderilirse_YeniKayitAcilmaz()
+    {
+        // Çift gönderim (#37/#38): JS kapalıyken ya da geri tuşuyla aynı form yeniden gönderilirse.
+        var istemci = await VatandasAsync();
+        var alanlar = GecerliAlanlar(kategori: 1);
+        var oncekiSayi = Servisle(s => s.TumBasvurulariGetir().Count);
+
+        var ilk = YanittakiBasvuru(await BasvuruGonderAsync(istemci, alanlar));
+        var ikinciYanit = await BasvuruGonderAsync(istemci, alanlar);
+        var ikinci = YanittakiBasvuru(ikinciYanit);
+        var ekran = await MetinAsync(await istemci.GetAsync(ikinciYanit.Headers.Location));
+
+        Assert.Equal(ilk.TakipNo, ikinci.TakipNo);
+        Assert.Equal(oncekiSayi + 1, Servisle(s => s.TumBasvurulariGetir().Count));
+        Assert.Contains("ikinci kez kaydedilmedi", ekran);
     }
 
     [Fact]
