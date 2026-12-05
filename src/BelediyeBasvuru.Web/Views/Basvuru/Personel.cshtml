@@ -91,7 +91,7 @@
                                         <td class="text-end">
                                             <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold"
                                                     data-bs-toggle="modal" data-bs-target="#personelProcessModal"
-                                                    data-id="@b.Id" data-takip="@b.TakipNo"
+                                                    data-id="@b.Id" data-takip="@b.TakipNo" data-durum-kodu="@b.Durum"
                                                     data-durum="@DurumGorunumu.Ad(b.Durum)" data-rozet="@DurumGorunumu.Rozet(b.Durum)"
                                                     data-vatandas="@b.AdSoyad"
                                                     data-kategori="@PortalSecenekleri.BirimKisaAdi(b.KategoriId)"
@@ -159,6 +159,8 @@
                     <form asp-action="Guncelle" method="post" class="bg-light p-3 rounded border">
                         <h3 class="fw-bold text-primary mb-3 h6"><i class="fa-solid fa-pen-to-square me-1" aria-hidden="true"></i> Durum Güncelleme &amp; Not Ekleme</h3>
                         <input type="hidden" name="BasvuruId" id="proc-id" />
+                        @* Eşzamanlı güncelleme koruması (H3-K4 #38): personelin ekranda gördüğü durum. *@
+                        <input type="hidden" name="GorulenDurum" id="proc-gorulen-durum" />
                         <div class="alert alert-info small d-none" id="proc-islem-yok">Bu başvurunun mevcut durumunda birim personelinin yapabileceği bir işlem yok.</div>
                         <fieldset id="proc-form-alanlari">
                             <div class="row g-3">

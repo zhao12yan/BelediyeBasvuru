@@ -131,6 +131,11 @@ public class BasvuruService : IBasvuruService
         }
 
         var mevcutDto = DtoyaDonustur(kayit);
+
+        // H3-K4 (#38) iyimser kilitleme, 1. katman: işlemi yapan eski bir ekrana bakıyorsa reddet.
+        if (dto.BeklenenDurum.HasValue && dto.BeklenenDurum.Value != mevcutDto.Durum)
+            return IslemSonucu.Hata(EszamanliGuncellemeMesaji);
+
         var dogrulama = BasvuruGecisKurallari.GecisiDogrula(mevcutDto.Durum, mevcutDto.BirimId, dto);
         if (!dogrulama.Basarili)
         {
@@ -145,8 +150,43 @@ public class BasvuruService : IBasvuruService
 
         kayit.Konum = KonumMetniOlustur(mevcutDto.MahalleId, hedefBirimId, mevcutDto.AdresTarifi);
 
-        _db.SaveChanges();
+        // 2. katman: Durum sütunu eşzamanlılık belirteci (BasvuruConfiguration). UPDATE ... WHERE Durum = <okunan>
+        // olur; okuma ile yazma arasında başka bir istek durumu değiştirdiyse hiçbir satır güncellenmez.
+        try
+        {
+            _db.SaveChanges();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return IslemSonucu.Hata(EszamanliGuncellemeMesaji);
+        }
+
         return IslemSonucu.Basari($"Başvuru durumu '{dto.HedefDurum}' olarak güncellendi.");
+    }
+
+    public const string EszamanliGuncellemeMesaji =
+        "Bu başvuru siz incelerken başka biri tarafından güncellendi. Sayfayı yenileyip güncel durumu görerek tekrar deneyiniz.";
+
+    // Çift gönderim koruması (H3-K4 #38 / #37): aynı vatandaş aynı başlık ve açıklamayla kısa süre içinde
+    // tekrar gönderirse yeni kayıt açılmaz, ilk kayıt döner.
+    public BasvuruDetayDto? YakinZamandaAyniBasvuru(string kullaniciId, string baslik, string aciklama, TimeSpan pencere)
+    {
+        if (string.IsNullOrWhiteSpace(kullaniciId))
+            return null;
+
+        var sinir = DateTime.UtcNow - pencere;
+        var temizBaslik = (baslik ?? string.Empty).Trim();
+        var temizAciklama = (aciklama ?? string.Empty).Trim();
+
+        var kayit = _db.Basvurular
+            .AsNoTracking()
+            .Where(b => b.KullaniciId == kullaniciId && b.OlusturulmaTarihi >= sinir
+                && b.Baslik == temizBaslik && b.Aciklama == temizAciklama)
+            .OrderByDescending(b => b.Id)
+            .FirstOrDefault();
+
+        return kayit is null ? null : DtoyaDonustur(kayit);
     }
 
     // H4-K3 (#39): Takip No + Telefon son 4 hane ile kişisel verisiz güvenli anonim sorgu.

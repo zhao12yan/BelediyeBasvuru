@@ -78,6 +78,12 @@ namespace BelediyeBasvuru.Core.DTOs
         public KullaniciRolu IslemYapanRol { get; set; }
         public int? HedefBirimId { get; set; }
         public string? Gerekce { get; set; }
+
+        /// <summary>
+        /// İsteğe bağlı eşzamanlılık denetimi (H3-K4 #38): işlemi yapanın ekranda gördüğü durum.
+        /// Doluysa ve kayıttaki güncel durumdan farklıysa güncelleme reddedilir (iyimser kilitleme).
+        /// </summary>
+        public BasvuruDurumu? BeklenenDurum { get; set; }
     }
 
     /// <summary>

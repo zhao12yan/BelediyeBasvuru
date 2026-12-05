@@ -22,6 +22,7 @@ public class IstatistikServisiTestleri
         public SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string kullaniciId, BasvurularimFiltreDto? filtre = null)
             => new SayfaliBasvuruSonucuDto();
         public VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string kullaniciId) => null;
+        public BasvuruDetayDto? YakinZamandaAyniBasvuru(string kullaniciId, string baslik, string aciklama, TimeSpan pencere) => null;
     }
 
     [Fact]

@@ -149,6 +149,12 @@ namespace BelediyeBasvuru.Infrastructure.Services
                     return IslemSonucu.Hata($"Id={dto.BasvuruId} olan başvuru bulunamadı.");
                 }
 
+                // H3-K4 (#38): eski ekrana bakarak yapılan güncelleme reddedilir (gerçek servisle aynı kural).
+                if (dto.BeklenenDurum.HasValue && dto.BeklenenDurum.Value != basvuru.Durum)
+                {
+                    return IslemSonucu.Hata(BasvuruService.EszamanliGuncellemeMesaji);
+                }
+
                 var dogrulama = BasvuruGecisKurallari.GecisiDogrula(basvuru.Durum, basvuru.BirimId, dto);
                 if (!dogrulama.Basarili)
                 {
@@ -213,6 +219,23 @@ namespace BelediyeBasvuru.Infrastructure.Services
             lock (_kilit)
             {
                 return BasvuruTakipKurallari.BasvurularimFiltreleVeSayfala(_basvurular.ToList(), kullaniciId, filtre);
+            }
+        }
+
+        // Çift gönderim koruması (gerçek servisle aynı kural).
+        public BasvuruDetayDto? YakinZamandaAyniBasvuru(string kullaniciId, string baslik, string aciklama, TimeSpan pencere)
+        {
+            if (string.IsNullOrWhiteSpace(kullaniciId))
+                return null;
+
+            var sinir = DateTime.UtcNow - pencere;
+            lock (_kilit)
+            {
+                return _basvurular
+                    .Where(b => b.KullaniciId == kullaniciId && b.OlusturmaTarihi >= sinir
+                        && b.Konu == (baslik ?? string.Empty).Trim() && b.Aciklama == (aciklama ?? string.Empty).Trim())
+                    .OrderByDescending(b => b.Id)
+                    .FirstOrDefault();
             }
         }
 

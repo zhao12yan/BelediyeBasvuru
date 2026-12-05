@@ -16,5 +16,8 @@ namespace BelediyeBasvuru.Core.Interfaces
         AnonimTakipSonucuDto? AnonimTakipSorgula(string takipNo, string telefonSon4Hane);
         SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string kullaniciId, BasvurularimFiltreDto? filtre = null);
         VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string kullaniciId);
+
+        // Çift gönderim koruması: aynı vatandaşın pencere içindeki aynı başlık + açıklamalı kaydı (yoksa null).
+        BasvuruDetayDto? YakinZamandaAyniBasvuru(string kullaniciId, string baslik, string aciklama, System.TimeSpan pencere);
     }
 }

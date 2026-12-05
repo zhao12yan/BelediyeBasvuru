@@ -133,6 +133,89 @@ public class BasvuruServisiTestleri
         Assert.Null(servis.AnonimTakipSorgula("BLD-2026-999999-9", "4567"));
     }
 
+    // ===== H3-K4 (#38): eşzamanlı güncelleme ve çift gönderim =====
+
+    private static int AtanmisBasvuru(BasvuruService servis)
+    {
+        var id = servis.BasvuruOlustur(GecerliDto());
+        var atama = servis.BasvuruDurumGuncelle(new DurumGuncelleDto
+        {
+            BasvuruId = id,
+            HedefDurum = BasvuruDurumu.Atandi,
+            HedefBirimId = 1,
+            IslemYapanRol = KullaniciRolu.Sistem
+        });
+        Assert.True(atama.Basarili, atama.Mesaj);
+        return id;
+    }
+
+    [Fact]
+    public void DurumGuncelle_EskiEkranlaGelirse_ReddedilirVeDurumDegismez()
+    {
+        using var db = SqliteBaglami();
+        var servis = new BasvuruService(db);
+        var id = AtanmisBasvuru(servis);
+
+        // Personel A "Atandı" görürken işleme aldı.
+        var a = servis.BasvuruDurumGuncelle(new DurumGuncelleDto
+        {
+            BasvuruId = id, HedefDurum = BasvuruDurumu.Islemde, IslemYapanRol = KullaniciRolu.BirimPersoneli,
+            Gerekce = "Ekip yönlendirildi", BeklenenDurum = BasvuruDurumu.Atandi
+        });
+        // Personel B de aynı eski ekrandan ("Atandı") reddetmeye çalışıyor.
+        var b = servis.BasvuruDurumGuncelle(new DurumGuncelleDto
+        {
+            BasvuruId = id, HedefDurum = BasvuruDurumu.Reddedildi, IslemYapanRol = KullaniciRolu.BirimPersoneli,
+            Gerekce = "Mükerrer başvuru", BeklenenDurum = BasvuruDurumu.Atandi
+        });
+        db.ChangeTracker.Clear();
+
+        Assert.True(a.Basarili, a.Mesaj);
+        Assert.False(b.Basarili);
+        Assert.Equal(BasvuruService.EszamanliGuncellemeMesaji, b.Mesaj);
+        Assert.Equal(BasvuruDurumu.Islemde, servis.BasvuruGetirById(id)!.Durum);
+    }
+
+    [Fact]
+    public void DurumSutunu_EszamanlilikBelirteci_ArayaGirenYazmaSessizceEzilmez()
+    {
+        // İki ayrı DbContext, aynı veritabanı: iki ayrı web isteği gibi.
+        var baglanti = new SqliteConnection("DataSource=:memory:");
+        baglanti.Open();
+        var secenek = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(baglanti).Options;
+        using var db1 = new AppDbContext(secenek);
+        db1.Database.EnsureCreated();
+        using var db2 = new AppDbContext(secenek);
+
+        var id = AtanmisBasvuru(new BasvuruService(db1));
+        var ikinciIstegininOkudugu = db2.Basvurular.Single(b => b.Id == id); // "Atandi" okundu
+
+        var sonuc = new BasvuruService(db1).BasvuruDurumGuncelle(new DurumGuncelleDto
+        {
+            BasvuruId = id, HedefDurum = BasvuruDurumu.Islemde, IslemYapanRol = KullaniciRolu.BirimPersoneli,
+            Gerekce = "Ekip yönlendirildi"
+        });
+        Assert.True(sonuc.Basarili, sonuc.Mesaj);
+
+        ikinciIstegininOkudugu.Durum = BasvuruDurumu.Reddedildi.ToString();
+        Assert.Throws<DbUpdateConcurrencyException>(() => db2.SaveChanges());
+    }
+
+    [Fact]
+    public void CiftGonderim_AyniVatandasAyniMetin_IlkKaydiBulur_FarkliMetinBulmaz()
+    {
+        using var db = SqliteBaglami();
+        var servis = new BasvuruService(db);
+        var dto = GecerliDto();
+        var id = servis.BasvuruOlustur(dto);
+        var pencere = TimeSpan.FromMinutes(2);
+
+        Assert.Equal(id, servis.YakinZamandaAyniBasvuru("vatandas-id", dto.Baslik + "  ", dto.Aciklama, pencere)!.Id);
+        Assert.Null(servis.YakinZamandaAyniBasvuru("baska-vatandas-id", dto.Baslik, dto.Aciklama, pencere));
+        Assert.Null(servis.YakinZamandaAyniBasvuru("vatandas-id", "Başka bir konu başlığı", dto.Aciklama, pencere));
+        Assert.Null(servis.YakinZamandaAyniBasvuru("vatandas-id", dto.Baslik, dto.Aciklama, TimeSpan.FromMinutes(-1)));
+    }
+
     [SkippableFact]
     public async Task SqlServer_EnUzunAdresle_KayitVeAtamaKaydedilir()
     {

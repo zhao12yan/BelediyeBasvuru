@@ -88,6 +88,12 @@ public class DurumFormu
 
     public BasvuruDurumu HedefDurum { get; set; }
 
+    /// <summary>
+    /// Personelin formu açtığında gördüğü durum (H3-K4 #38, eşzamanlı güncelleme koruması).
+    /// Bu arada başka biri durumu değiştirdiyse güncelleme reddedilir; sessizce üzerine yazılmaz.
+    /// </summary>
+    public BasvuruDurumu? GorulenDurum { get; set; }
+
     [Required(ErrorMessage = "İşlem notu zorunludur.")]
     [StringLength(1000, MinimumLength = 5, ErrorMessage = "İşlem notu 5 ile 1000 karakter arasında olmalıdır.")]
     public string Not { get; set; } = string.Empty;

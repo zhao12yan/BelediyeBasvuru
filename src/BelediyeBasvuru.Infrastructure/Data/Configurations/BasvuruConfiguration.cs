@@ -53,7 +53,10 @@ public class BasvuruConfiguration : IEntityTypeConfiguration<Basvuru>
         builder.Property(b => b.Durum)
             .IsRequired()
             .HasMaxLength(30)
-            .HasDefaultValue("Beklemede");
+            .HasDefaultValue("Beklemede")
+            // H3-K4 (#38): iyimser kilitleme. Durum değişikliği "WHERE Durum = <okunan değer>" ile yazılır;
+            // iki personel aynı anda güncellerse ikincisi DbUpdateConcurrencyException alır (BasvuruService).
+            .IsConcurrencyToken();
 
         builder.Property(b => b.OlusturulmaTarihi)
             .IsRequired();
