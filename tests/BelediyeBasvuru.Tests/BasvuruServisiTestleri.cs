@@ -1,5 +1,6 @@
 using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Enums;
+using BelediyeBasvuru.Core.Interfaces;
 using BelediyeBasvuru.Infrastructure.Data;
 using BelediyeBasvuru.Infrastructure.Services;
 using Microsoft.Data.Sqlite;
@@ -80,6 +81,56 @@ public class BasvuruServisiTestleri
         Assert.Throws<ArgumentException>(() =>
             servis.BasvuruOlustur(GecerliDto(new string('x', BasvuruDogrulamaKurallari.EnUzunAdres + 1))));
         Assert.Empty(db.Basvurular);
+    }
+
+    // ===== H4-K3 (#39): gerçek serviste sahiplik ve durum geçmişi =====
+
+    [Fact]
+    public async Task Basvurularim_VeDetay_YalnizSahibineVeGercekGecmisle()
+    {
+        using var db = SqliteBaglami();
+        var servis = new BasvuruService(db);
+        var denetim = new BasvuruDenetimi(db);
+
+        var kendi = servis.BasvuruOlustur(GecerliDto());
+        var baskasininDto = GecerliDto();
+        baskasininDto.KullaniciId = "baska-vatandas-id";
+        servis.BasvuruOlustur(baskasininDto);
+
+        var kayit = servis.BasvuruGetirById(kendi)!;
+        await denetim.KaydetAsync(kayit.TakipNo, "vatandas-id", null,
+            new BasvuruDurumIzi(BasvuruDurumu.Yeni, null, null, "Vatandas"), null);
+        await denetim.KaydetAsync(kayit.TakipNo, "Sistem", BasvuruDurumu.Yeni,
+            new BasvuruDurumIzi(BasvuruDurumu.Atandi, 1, "Otomatik atama", "Sistem"), null);
+
+        var liste = servis.KullaniciBasvurulariniGetir("vatandas-id");
+        var detay = servis.VatandasBasvuruDetayGetir(kendi, "vatandas-id");
+        var baskasi = servis.VatandasBasvuruDetayGetir(kendi, "baska-vatandas-id");
+
+        Assert.Equal(kendi, Assert.Single(liste.Kayitlar).Id);
+        Assert.Null(baskasi);
+        Assert.NotNull(detay);
+        Assert.Equal(2, detay!.DurumGecmisi.Count);
+        Assert.Equal(BasvuruDurumu.Yeni, detay.DurumGecmisi[1].EskiDurum);
+        Assert.Equal(KullaniciRolu.Sistem, detay.DurumGecmisi[1].IslemYapanRol);
+        Assert.Empty(servis.KullaniciBasvurulariniGetir("").Kayitlar);
+    }
+
+    [Fact]
+    public async Task AnonimTakipSorgula_DogruTelefonla_NotsuzGecmis_YanlisTelefonlaNull()
+    {
+        using var db = SqliteBaglami();
+        var servis = new BasvuruService(db);
+        var kayit = servis.BasvuruGetirById(servis.BasvuruOlustur(GecerliDto()))!;
+        await new BasvuruDenetimi(db).KaydetAsync(kayit.TakipNo, "personel", BasvuruDurumu.Yeni,
+            new BasvuruDurumIzi(BasvuruDurumu.Atandi, 1, "İç not: vatandaşı ara", "BirimPersoneli"), null);
+
+        var sonuc = servis.AnonimTakipSorgula(kayit.TakipNo.ToLowerInvariant(), "4567");
+
+        Assert.NotNull(sonuc);
+        Assert.Null(Assert.Single(sonuc!.DurumGecmisi).Gerekce);
+        Assert.Null(servis.AnonimTakipSorgula(kayit.TakipNo, "0000"));
+        Assert.Null(servis.AnonimTakipSorgula("BLD-2026-999999-9", "4567"));
     }
 
     [SkippableFact]

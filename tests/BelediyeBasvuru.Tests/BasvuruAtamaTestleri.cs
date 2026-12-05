@@ -82,6 +82,14 @@ namespace BelediyeBasvuru.Tests
         }
 
         [Fact]
+        public void BirimYetkisiDogrula_Vatandas_PersonelIslemiYapamaz()
+        {
+            var sonuc = BasvuruAtamaKurallari.BirimYetkisiDogrula(KullaniciRolu.Vatandas, null, 7);
+
+            Assert.False(sonuc.Basarili);
+        }
+
+        [Fact]
         public void IslemNotuDogrula_ZorunluDurumdaKisaNot_HataDoner()
         {
             var sonuc = BasvuruAtamaKurallari.IslemNotuDogrula("ok", zorunluMu: true);

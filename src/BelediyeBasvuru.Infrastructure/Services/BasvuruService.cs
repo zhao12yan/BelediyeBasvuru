@@ -149,6 +149,88 @@ public class BasvuruService : IBasvuruService
         return IslemSonucu.Basari($"Başvuru durumu '{dto.HedefDurum}' olarak güncellendi.");
     }
 
+    // H4-K3 (#39): Takip No + Telefon son 4 hane ile kişisel verisiz güvenli anonim sorgu.
+    // Yanlış takip no / telefon / bozuk biçim aynı sonucu (null) verir: hangisinin yanlış olduğu sızmaz.
+    public AnonimTakipSonucuDto? AnonimTakipSorgula(string takipNo, string telefonSon4Hane)
+    {
+        var (gecerli, temizTakipNo, _) = BasvuruTakipKurallari.TakipNoDogrula(takipNo);
+        if (!gecerli)
+            return null;
+
+        var kayit = _db.Basvurular
+            .AsNoTracking()
+            .FirstOrDefault(b => b.TakipNo == temizTakipNo);
+
+        if (kayit is null || !BasvuruTakipKurallari.TelefonSon4HaneDogrula(kayit.Telefon, telefonSon4Hane))
+            return null;
+
+        var dto = DtoyaDonustur(kayit);
+        return BasvuruTakipKurallari.AnonimSonucaDonustur(dto, DurumGecmisiniGetir(dto.TakipNo));
+    }
+
+    // H4-K3 (#39): Vatandaşın yalnız kendi başvuruları, sayfalı ve filtreli.
+    public SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string kullaniciId, BasvurularimFiltreDto? filtre = null)
+    {
+        if (string.IsNullOrWhiteSpace(kullaniciId))
+            return BasvuruTakipKurallari.BasvurularimFiltreleVeSayfala(null, kullaniciId, filtre);
+
+        var kendiKayitlari = _db.Basvurular
+            .AsNoTracking()
+            .Where(b => b.KullaniciId == kullaniciId)
+            .ToList()
+            .Select(DtoyaDonustur);
+
+        return BasvuruTakipKurallari.BasvurularimFiltreleVeSayfala(kendiKayitlari, kullaniciId, filtre);
+    }
+
+    // H4-K3 (#39): Sahiplik kontrollü başvuru detayı ve gerçek durum geçmişi.
+    public VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string kullaniciId)
+    {
+        var kayit = _db.Basvurular
+            .AsNoTracking()
+            .FirstOrDefault(b => b.Id == basvuruId);
+
+        // Kayıt yok ve başkasının kaydı aynı sonucu verir (IDOR: varlık bilgisi sızmaz).
+        if (kayit is null || !BasvuruTakipKurallari.SahiplikDogrula(kullaniciId, kayit.KullaniciId))
+            return null;
+
+        var dto = DtoyaDonustur(kayit);
+        return new VatandasBasvuruDetayDto
+        {
+            Basvuru = dto,
+            DurumGecmisi = DurumGecmisiniGetir(dto.TakipNo)
+        };
+    }
+
+    /// <summary>
+    /// Durum geçmişi DenetimKayitlari tablosundan okunur (H6-K1, BasvuruDenetimi): ekranlar ne yazdıysa o.
+    /// Her satırın eski durumu bir önceki satırın yeni durumudur.
+    /// </summary>
+    private List<BasvuruHareketDto> DurumGecmisiniGetir(string takipNo)
+    {
+        var satirlar = new BasvuruDenetimi(_db).GecmisAsync(takipNo).GetAwaiter().GetResult();
+        var hareketler = new List<BasvuruHareketDto>(satirlar.Count);
+        BasvuruDurumu? onceki = null;
+
+        foreach (var satir in satirlar)
+        {
+            hareketler.Add(new BasvuruHareketDto
+            {
+                EskiDurum = onceki,
+                YeniDurum = satir.Iz.Durum,
+                IslemYapanRol = Enum.TryParse<KullaniciRolu>(satir.Iz.YapanRol, ignoreCase: true, out var rol)
+                    ? rol
+                    : KullaniciRolu.Sistem,
+                HedefBirimId = satir.Iz.BirimId,
+                Gerekce = satir.Iz.Not,
+                IslemTarihi = satir.ZamanUtc
+            });
+            onceki = satir.Iz.Durum;
+        }
+
+        return hareketler;
+    }
+
     private static BasvuruDetayDto DtoyaDonustur(Basvuru b)
     {
         var kategori = BaslangicVerisi.Kategoriler

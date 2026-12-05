@@ -74,25 +74,32 @@ namespace BelediyeBasvuru.Core.Enums
                 Durum = basvuru.Durum,
                 OlusturmaTarihi = basvuru.OlusturmaTarihi,
                 GuncellemeTarihi = basvuru.GuncellemeTarihi,
+                // FR-22: personel notları (gerekçe) girişsiz sorguda gösterilmez; yalnız durum/tarih/birim.
                 DurumGecmisi = hareketler?
                     .OrderBy(h => h.IslemTarihi)
+                    .Select(h => new BasvuruHareketDto
+                    {
+                        EskiDurum = h.EskiDurum,
+                        YeniDurum = h.YeniDurum,
+                        IslemYapanRol = h.IslemYapanRol,
+                        HedefBirimId = h.HedefBirimId,
+                        IslemTarihi = h.IslemTarihi
+                    })
                     .ToList() ?? new List<BasvuruHareketDto>()
             };
         }
 
         /// <summary>
-        /// Sahiplik kontrolü (IDOR koruması): Oturumdaki vatandaşın T.C. Kimlik Numarası
-        /// ile başvurunun sahibinin T.C. Kimlik Numarası birebir eşleşmelidir.
+        /// Sahiplik kontrolü (IDOR koruması): oturumdaki kullanıcının kimliği (Identity kullanıcı Id'si)
+        /// başvurunun KullaniciId'si ile birebir eşleşmelidir. T.C. numarası kullanılmaz: kullanıcı
+        /// hesabında ve başvuru tablosunda T.C. alanı yoktur; kimlik formdan değil oturumdan gelir.
         /// </summary>
-        public static bool SahiplikDogrula(string? oturumTcKimlikNo, string? basvuruTcKimlikNo)
+        public static bool SahiplikDogrula(string? oturumKullaniciId, string? basvuruKullaniciId)
         {
-            if (string.IsNullOrWhiteSpace(oturumTcKimlikNo) || string.IsNullOrWhiteSpace(basvuruTcKimlikNo))
+            if (string.IsNullOrWhiteSpace(oturumKullaniciId) || string.IsNullOrWhiteSpace(basvuruKullaniciId))
                 return false;
 
-            return string.Equals(
-                oturumTcKimlikNo.Trim(),
-                basvuruTcKimlikNo.Trim(),
-                StringComparison.Ordinal);
+            return string.Equals(oturumKullaniciId, basvuruKullaniciId, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -101,7 +108,7 @@ namespace BelediyeBasvuru.Core.Enums
         /// </summary>
         public static SayfaliBasvuruSonucuDto BasvurularimFiltreleVeSayfala(
             IEnumerable<BasvuruDetayDto>? tumBasvurular,
-            string? oturumTcKimlikNo,
+            string? oturumKullaniciId,
             BasvurularimFiltreDto? filtre)
         {
             filtre ??= new BasvurularimFiltreDto();
@@ -111,7 +118,7 @@ namespace BelediyeBasvuru.Core.Enums
                 ? VarsayilanSayfaBoyutu
                 : Math.Min(filtre.SayfaBoyutu, MaksimumSayfaBoyutu);
 
-            if (tumBasvurular == null || string.IsNullOrWhiteSpace(oturumTcKimlikNo))
+            if (tumBasvurular == null || string.IsNullOrWhiteSpace(oturumKullaniciId))
             {
                 return new SayfaliBasvuruSonucuDto
                 {
@@ -121,7 +128,7 @@ namespace BelediyeBasvuru.Core.Enums
             }
 
             var sorgu = tumBasvurular
-                .Where(b => SahiplikDogrula(oturumTcKimlikNo, b.TcKimlikNo));
+                .Where(b => SahiplikDogrula(oturumKullaniciId, b.KullaniciId));
 
             if (filtre.Durum.HasValue)
                 sorgu = sorgu.Where(b => b.Durum == filtre.Durum.Value);

@@ -44,10 +44,10 @@ namespace BelediyeBasvuru.Tests
         {
             var servis = new MockBasvuruService();
 
-            // 11111111111 TC'li vatandaş için 2 başvuru oluşturalım
+            // "ahmet-kullanici-id" kullanıcısı için 2 başvuru oluşturalım (sahiplik oturumdaki kullanıcı Id'siyle)
             var id1 = servis.BasvuruOlustur(new BasvuruOlusturDto
             {
-                TcKimlikNo = "11111111111",
+                KullaniciId = "ahmet-kullanici-id",
                 AdSoyad = "Ahmet Cihan",
                 Telefon = "05559876543",
                 KategoriId = 1,
@@ -59,7 +59,7 @@ namespace BelediyeBasvuru.Tests
 
             servis.BasvuruOlustur(new BasvuruOlusturDto
             {
-                TcKimlikNo = "11111111111",
+                KullaniciId = "ahmet-kullanici-id",
                 AdSoyad = "Ahmet Cihan",
                 Telefon = "05559876543",
                 KategoriId = 2,
@@ -79,13 +79,13 @@ namespace BelediyeBasvuru.Tests
                 Gerekce = "Fen İşleri birimine atandı."
             });
 
-            // Filtresiz sorgu: Başka vatandaşın (12345678901) kaydı gelmemeli, sadece 2 kayıt dönmeli
-            var tumKendiKayitlari = servis.KullaniciBasvurulariniGetir("11111111111");
+            // Filtresiz sorgu: örnek kaydın sahibi başka kullanıcı; yalnız 2 kendi kaydı dönmeli
+            var tumKendiKayitlari = servis.KullaniciBasvurulariniGetir("ahmet-kullanici-id");
             Assert.Equal(2, tumKendiKayitlari.ToplamKayit);
-            Assert.All(tumKendiKayitlari.Kayitlar, k => Assert.Equal("11111111111", k.TcKimlikNo));
+            Assert.All(tumKendiKayitlari.Kayitlar, k => Assert.Equal("ahmet-kullanici-id", k.KullaniciId));
 
             // Durum filtresi: Yalnızca 'Atandi' olan 1 kayıt dönmeli
-            var filtreli = servis.KullaniciBasvurulariniGetir("11111111111", new BasvurularimFiltreDto
+            var filtreli = servis.KullaniciBasvurulariniGetir("ahmet-kullanici-id", new BasvurularimFiltreDto
             {
                 Durum = BasvuruDurumu.Atandi,
                 Sayfa = 1,
@@ -100,8 +100,8 @@ namespace BelediyeBasvuru.Tests
         {
             var servis = new MockBasvuruService();
 
-            // Id = 1 olan başvuru 12345678901 TC'li vatandaşa ait; başka TC ile erişim reddedilmeli (IDOR koruması)
-            var yetkisizErisim = servis.VatandasBasvuruDetayGetir(1, "99999999999");
+            // Id = 1 olan başvuru örnek kullanıcıya ait; başka kullanıcı Id'siyle erişim reddedilmeli (IDOR koruması)
+            var yetkisizErisim = servis.VatandasBasvuruDetayGetir(1, "baska-kullanici-id");
 
             Assert.Null(yetkisizErisim);
         }
@@ -132,11 +132,12 @@ namespace BelediyeBasvuru.Tests
 
             // Hem anonim sorguda hem vatandaş detayında güncel durum ve 3 adımlı tarihçe görünmeli
             var anonim = servis.AnonimTakipSorgula("BLD-2026-000001-1", "4567");
-            var detay = servis.VatandasBasvuruDetayGetir(1, "12345678901");
+            var detay = servis.VatandasBasvuruDetayGetir(1, MockBasvuruService.OrnekKullaniciId);
 
             Assert.NotNull(anonim);
             Assert.Equal(BasvuruDurumu.Islemde, anonim!.Durum);
             Assert.Equal(3, anonim.DurumGecmisi.Count);
+            Assert.All(anonim.DurumGecmisi, h => Assert.Null(h.Gerekce)); // FR-22: notlar anonim sorguda yok
 
             Assert.NotNull(detay);
             Assert.Equal(BasvuruDurumu.Islemde, detay!.Basvuru.Durum);

@@ -27,8 +27,13 @@ namespace BelediyeBasvuru.Core.Enums
             int? kullaniciBirimId,
             int? basvuruBirimId)
         {
-            if (rol is KullaniciRolu.Vatandas or KullaniciRolu.Yonetici or KullaniciRolu.Sistem)
-    return IslemSonucu.Basari("Yetki doğrulandı.");
+            // Yönetici ve sistem birim sınırından muaf. Vatandaş personel işlemi yapamaz
+            // (kendi kaydına erişimi sahiplik kuralıyla, BasvuruTakipKurallari.SahiplikDogrula).
+            if (rol is KullaniciRolu.Yonetici or KullaniciRolu.Sistem)
+                return IslemSonucu.Basari("Yetki doğrulandı.");
+
+            if (rol is not KullaniciRolu.BirimPersoneli)
+                return IslemSonucu.Hata("Bu işlem yalnız birim personeli veya yönetici tarafından yapılabilir.");
 
             if (!basvuruBirimId.HasValue || basvuruBirimId.Value <= 0)
                 return IslemSonucu.Hata("Başvuru henüz herhangi bir birime atanmamış.");

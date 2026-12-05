@@ -19,9 +19,9 @@ public class IstatistikServisiTestleri
         public BasvuruDetayDto? BasvuruGetirByTakipNo(string takipNo) => null;
         public IslemSonucu BasvuruDurumGuncelle(DurumGuncelleDto dto) => throw new NotSupportedException();
         public AnonimTakipSonucuDto? AnonimTakipSorgula(string takipNo, string telefonSon4Hane) => null;
-        public SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string oturumTcKimlikNo, BasvurularimFiltreDto? filtre = null)
+        public SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string kullaniciId, BasvurularimFiltreDto? filtre = null)
             => new SayfaliBasvuruSonucuDto();
-        public VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string oturumTcKimlikNo) => null;
+        public VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string kullaniciId) => null;
     }
 
     [Fact]
