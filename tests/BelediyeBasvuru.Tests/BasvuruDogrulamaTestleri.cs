@@ -131,5 +131,18 @@ namespace BelediyeBasvuru.Tests
 
             Assert.False(sonuc.Basarili);
         }
+
+        [Theory]
+        [InlineData(BasvuruDogrulamaKurallari.EnUzunAdres, true)]
+        [InlineData(BasvuruDogrulamaKurallari.EnUzunAdres + 1, false)]
+        public void OlusturmaDtoDogrula_AdresUzunlugu_SinirdaKabulUstundeRet(int uzunluk, bool beklenen)
+        {
+            var dto = GecerliDtoOlustur();
+            dto.AdresTarifi = new string('x', uzunluk);
+
+            var sonuc = BasvuruDogrulamaKurallari.OlusturmaDtoDogrula(dto);
+
+            Assert.Equal(beklenen, sonuc.Basarili);
+        }
     }
 }

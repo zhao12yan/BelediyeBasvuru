@@ -1,20 +1,20 @@
-﻿
-// IIstatistikServisi ve IDosyaDepolamaServisi sÃ¶zleÅŸmeleri iÃ§in.
+
+// IIstatistikServisi ve IDosyaDepolamaServisi sözleşmeleri için.
 using BelediyeBasvuru.Core.Interfaces;
 
-// AppDbContext sÄ±nÄ±fÄ±nÄ± kullanmak iÃ§in.
+// AppDbContext sınıfını kullanmak için.
 using BelediyeBasvuru.Infrastructure.Data;
 
-// Servislerin implementasyonlarÄ± iÃ§in.
+// Servislerin implementasyonları için.
 using BelediyeBasvuru.Infrastructure.Services;
 
-// UseSqlServer(...) metodu iÃ§in.
+// UseSqlServer(...) metodu için.
 using Microsoft.EntityFrameworkCore;
 
-// IConfiguration iÃ§in.
+// IConfiguration için.
 using Microsoft.Extensions.Configuration;
 
-// IServiceCollection iÃ§in.
+// IServiceCollection için.
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BelediyeBasvuru.Infrastructure;
@@ -25,29 +25,27 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // VeritabanÄ± baÄŸlantÄ± dizesini al.
+        // Veritabanı bağlantı dizesini al.
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException(
-                "'ConnectionStrings:Default' baÄŸlantÄ± dizesi bulunamadÄ±.");
+                "'ConnectionStrings:Default' bağlantı dizesi bulunamadı.");
 
-        // VeritabanÄ± servisi.
+        // Veritabanı servisi.
         services.AddDbContext<AppDbContext>(
             options => options.UseSqlServer(connectionString));
 
-        // FotoÄŸraf ve dosya depolama servisi.
+        // Fotoğraf ve dosya depolama servisi.
         services.AddScoped<IDosyaDepolamaServisi, DosyaDepolamaServisi>();
 
-        // BaÅŸvuru servisi (H1-K3 sÃ¶zleÅŸmesi). ÅÄ°MDÄ°LÄ°K bellek iÃ§i: veriler uygulama kapanÄ±nca silinir.
-        // KiÅŸi 3 (H2-K3 #30): EF Core ile gerÃ§ek servis yazÄ±lÄ±nca bu satÄ±r
-        //   services.AddScoped<IBasvuruService, BasvuruService>();
-        // olarak deÄŸiÅŸir; ekranlar (Web/Controllers/BasvuruController.cs) deÄŸiÅŸmez.
+        // Başvuru servisi (H1-K3 sözleşmesi, H2-K3 #30): EF Core ile Basvurular tablosuna kalıcı yazar.
+        // AppDbContext Scoped olduğu için servis de Scoped. MockBasvuruService yalnız testlerde kullanılır.
         services.AddScoped<IBasvuruService, BasvuruService>();
 
-        // BaÅŸvuru denetim izi (H6-K1): oluÅŸturma ve durum deÄŸiÅŸiklikleri DenetimKayitlari tablosuna yazÄ±lÄ±r.
+        // Başvuru denetim izi (H6-K1): oluşturma ve durum değişiklikleri DenetimKayitlari tablosuna yazılır.
         services.AddScoped<IBasvuruDenetimi, BasvuruDenetimi>();
 
-        // YÃ¶netim paneli istatistikleri (H4-K5 #41): gerÃ§ek baÅŸvurulardan hesaplanÄ±r.
-        // SahteIstatistikServisi yalnÄ±z tasarÄ±m/test iÃ§in duruyor.
+        // Yönetim paneli istatistikleri (H4-K5 #41): gerçek başvurulardan hesaplanır.
+        // SahteIstatistikServisi yalnız tasarım/test için duruyor.
         services.AddScoped<IIstatistikServisi, IstatistikServisi>();
 
         return services;

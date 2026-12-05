@@ -34,7 +34,8 @@ public class BasvuruFormu
     public int? MahalleId { get; set; }
 
     [Display(Name = "Açık Adres / Cadde ve Sokak Tarifi")]
-    [StringLength(500, ErrorMessage = "Adres en fazla 500 karakter olabilir.")]
+    // 480: adres, veritabanında "M:101;B:1|" ön ekiyle Konum (en çok 500) sütununa yazılır (BasvuruService).
+    [StringLength(BasvuruDogrulamaKurallari.EnUzunAdres, ErrorMessage = "Adres en fazla 480 karakter olabilir.")]
     public string? AdresTarifi { get; set; }
 
     // Haritadan (Leaflet, #22) seçilen nokta. METİN olarak alınır ve sunucuda InvariantCulture ile okunur:

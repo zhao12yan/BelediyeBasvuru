@@ -101,22 +101,34 @@ public class BasvuruController(
 
         var kullanici = await kullanicilar.GetUserAsync(User);
         var kullaniciId = kullanicilar.GetUserId(User)!;
-        var id = basvurular.BasvuruOlustur(new BasvuruOlusturDto
+        int id;
+        try
         {
-            KullaniciId = kullaniciId,
-            AdSoyad = kullanici?.AdSoyad,
-            Eposta = kullanici?.Email,
-            Telefon = form.Telefon,
-            KategoriId = kategori.Id,
-            Baslik = form.Baslik.Trim(),
-            Aciklama = form.Aciklama.Trim(),
-            MahalleId = mahalle.Id,
-            AdresTarifi = string.IsNullOrWhiteSpace(form.AdresTarifi) ? null : form.AdresTarifi.Trim(),
-            Enlem = konum?.Enlem ?? mahalle.Enlem,
-            Boylam = konum?.Boylam ?? mahalle.Boylam,
-            FotografYollari = yollar,
-            KvkkOnayi = form.KvkkOnayi
-        });
+            id = basvurular.BasvuruOlustur(new BasvuruOlusturDto
+            {
+                KullaniciId = kullaniciId,
+                AdSoyad = kullanici?.AdSoyad,
+                Eposta = kullanici?.Email,
+                Telefon = form.Telefon,
+                KategoriId = kategori.Id,
+                Baslik = form.Baslik.Trim(),
+                Aciklama = form.Aciklama.Trim(),
+                MahalleId = mahalle.Id,
+                AdresTarifi = string.IsNullOrWhiteSpace(form.AdresTarifi) ? null : form.AdresTarifi.Trim(),
+                Enlem = konum?.Enlem ?? mahalle.Enlem,
+                Boylam = konum?.Boylam ?? mahalle.Boylam,
+                FotografYollari = yollar,
+                KvkkOnayi = form.KvkkOnayi
+            });
+        }
+        catch (ArgumentException ex)
+        {
+            // Servis doğrulaması reddetti (ör. boşluklar kırpılınca açıklama 20 karakterin altına düştü):
+            // kaydedilen fotoğrafları geri al, formu hatayla geri göster.
+            foreach (var yol in yollar) await dosyalar.SilAsync(yol, CancellationToken.None);
+            ModelState.AddModelError(string.Empty, ex.Message.Split(" (Parameter")[0]);
+            return View(form);
+        }
 
         var kayit = basvurular.BasvuruGetirById(id)!;
         await denetim.KaydetAsync(kayit.TakipNo, kullaniciId, null,

@@ -16,6 +16,12 @@ namespace BelediyeBasvuru.Core.Enums
         private const double MinBoylam = 25.6;
         private const double MaxBoylam = 44.9;
 
+        /// <summary>
+        /// Adres tarifi üst sınırı. Adres veritabanında "M:101;B:1|" ön ekiyle Konum sütununa
+        /// (en çok 500 karakter) yazıldığı için 500 değil 480.
+        /// </summary>
+        public const int EnUzunAdres = 480;
+
         public static IslemSonucu OlusturmaDtoDogrula(BasvuruOlusturDto? dto)
         {
             if (dto is null)
@@ -37,6 +43,10 @@ namespace BelediyeBasvuru.Core.Enums
             var aciklama = dto.Aciklama?.Trim() ?? string.Empty;
             if (aciklama.Length < 20 || aciklama.Length > 2000)
                 return IslemSonucu.Hata("Başvuru açıklaması en az 20, en fazla 2000 karakter olmalıdır.");
+
+            // 3b. Adres tarifi (isteğe bağlı, en fazla EnUzunAdres karakter)
+            if ((dto.AdresTarifi?.Trim().Length ?? 0) > EnUzunAdres)
+                return IslemSonucu.Hata($"Adres tarifi en fazla {EnUzunAdres} karakter olabilir.");
 
             // 4. Telefon kontrolü (Girilmişse Türkiye telefon formatına uygun olmalı)
             if (!string.IsNullOrWhiteSpace(dto.Telefon) && !TelefonGecerliMi(dto.Telefon))
