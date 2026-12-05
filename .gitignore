@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Vatandaşların yüklediği fotoğraflar (DosyaDepolamaServisi → ContentRoot/App_Data/Fotograflar). Kişisel veri: depoya GİRMEZ.
+**/App_Data/

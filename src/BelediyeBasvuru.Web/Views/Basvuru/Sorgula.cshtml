@@ -1,0 +1,141 @@
+@model SorguSayfasi
+@using BelediyeBasvuru.Core.Enums
+@*
+    Girişsiz takip sorgusu (FR-20…22): takip no + kayıtlı telefonun son 4 hanesi.
+    Eşleşmezse tek tip "Bilgiler eşleşmedi." yanıtı (hangi alanın yanlış olduğu söylenmez — FR-21).
+    Sonuçta yalnız kategori, birim ve durum zaman çizelgesi gösterilir; ad, telefon, adres, açıklama GÖSTERİLMEZ (FR-22).
+*@
+@{
+    ViewData["Title"] = "Başvuru Sorgula";
+    ViewData["TamGenislik"] = true;
+    var form = Model.Form;
+    var sonuc = Model.Sonuc;
+    string HataSinifi(string alan) =>
+        ViewData.ModelState.TryGetValue(alan, out var d) && d.Errors.Count > 0 ? "input-validation-error" : "";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
+}
+
+<div class="portal">
+    <div class="hero-banner text-center">
+        <div class="container">
+            <h1 class="fw-bold mb-2 h2">Başvuru Takip ve Sorgulama</h1>
+            <p class="lead mb-0 fs-6">Takip numaranız ve telefonunuzun son 4 hanesi ile başvurunuzun durumunu öğrenin.</p>
+        </div>
+    </div>
+
+    <div class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 col-xl-9">
+                <div class="main-card">
+                    <div class="card-header-bm">
+                        <h2 class="fw-bold mb-1 h4 baslik-renk">Başvuru Sorgula</h2>
+                        <p class="text-muted small mb-0">Giriş yapmanız gerekmez.</p>
+                    </div>
+                    <div class="card-body p-4 p-md-5">
+                        @* POST: telefon haneleri adres çubuğunda ve sunucu kayıtlarında (URL) görünmesin. *@
+                        <form asp-action="Sorgula" method="post" class="row g-3 justify-content-center mb-4" novalidate>
+                            @* Alan adları önek'siz (TakipNo, TelefonSon4): POST eylemi SorguFormu'nu bu adlarla bağlar,
+                               hata mesajları da ModelState'te bu anahtarlarla durur. *@
+                            <div class="col-lg-6">
+                                <label for="TakipNo" class="form-label fw-semibold">Takip Numarası</label>
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text bg-light text-muted"><i class="fa-solid fa-barcode" aria-hidden="true"></i></span>
+                                    <input id="TakipNo" name="TakipNo" value="@form.TakipNo" class="form-control font-monospace @HataSinifi("TakipNo")"
+                                           placeholder="BLD-2026-000123-7" autocomplete="off" maxlength="25" required />
+                                </div>
+                                @Html.ValidationMessage("TakipNo")
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <label for="TelefonSon4" class="form-label fw-semibold text-nowrap">Telefon son 4 hane</label>
+                                <input id="TelefonSon4" name="TelefonSon4" class="form-control form-control-lg font-monospace @HataSinifi("TelefonSon4")"
+                                       inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" placeholder="4567" required />
+                                @Html.ValidationMessage("TelefonSon4")
+                            </div>
+                            <div class="col-sm-6 col-lg-3 d-flex align-items-end">
+                                <button class="btn btn-bm-primary btn-lg w-100" type="submit">Sorgula</button>
+                            </div>
+                        </form>
+
+                        @if (Model.Mesaj is not null)
+                        {
+                            <div class="alert alert-warning text-center" role="alert">
+                                <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i> @Model.Mesaj
+                            </div>
+                        }
+
+                        @if (sonuc is not null)
+                        {
+                            var reddedildi = sonuc.Durum == BasvuruDurumu.Reddedildi;
+                            var mevcutSira = DurumGorunumu.ZamanCizelgesi.ToList().IndexOf(sonuc.Durum);
+                            var birim = PortalSecenekleri.BirimAdi(sonuc.BirimId);
+                            // Her durumun İLK girildiği an (denetim kaydından). Not ve işlemi yapan GÖSTERİLMEZ (FR-22).
+                            var tarihler = (Model.Gecmis ?? [])
+                                .GroupBy(g => g.Iz.Durum)
+                                .ToDictionary(g => g.Key, g => g.Min(x => x.ZamanUtc));
+                            string? Tarih(BasvuruDurumu d) =>
+                                tarihler.TryGetValue(d, out var t) ? t.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : null;
+
+                            <section class="border rounded-3 p-4 bg-white shadow-sm" aria-labelledby="sonuc-baslik">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 mb-4 gap-2">
+                                    <div>
+                                        <span class="badge @DurumGorunumu.Rozet(sonuc.Durum) mb-1">@DurumGorunumu.Ad(sonuc.Durum)</span>
+                                        <h3 class="fw-bold text-dark mb-0 h5" id="sonuc-baslik">Takip No: @sonuc.TakipNo</h3>
+                                        <small class="text-muted">Kayıt Tarihi: @sonuc.OlusturmaTarihi.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</small>
+                                    </div>
+                                    <div class="text-md-end">
+                                        <div class="small text-muted">@PortalSecenekleri.KategoriAdi(sonuc.KategoriId)</div>
+                                        <span class="badge bg-light text-primary border px-3 py-2">Atanan Birim: @birim</span>
+                                    </div>
+                                </div>
+
+                                <ol class="timeline list-unstyled mb-0">
+                                    @if (reddedildi)
+                                    {
+                                        <li class="timeline-item completed">
+                                            <div class="d-flex justify-content-between">
+                                                <strong class="text-dark">Başvuru alındı</strong>
+                                                <small class="text-muted">@Tarih(BasvuruDurumu.Yeni)</small>
+                                            </div>
+                                        </li>
+                                        <li class="timeline-item rejected">
+                                            <div class="d-flex justify-content-between">
+                                                <strong class="text-danger">Reddedildi</strong>
+                                                <small class="text-muted">@Tarih(BasvuruDurumu.Reddedildi)</small>
+                                            </div>
+                                            <p class="mb-0 text-secondary small">Başvurunuz ilgili birim tarafından reddedildi.</p>
+                                        </li>
+                                    }
+                                    else
+                                    {
+                                        for (var i = 0; i < DurumGorunumu.ZamanCizelgesi.Count; i++)
+                                        {
+                                            var adim = DurumGorunumu.ZamanCizelgesi[i];
+                                            var sinif = i < mevcutSira ? "completed" : i == mevcutSira ? "current" : "pending";
+                                            <li class="timeline-item @sinif" aria-current="@(i == mevcutSira ? "step" : null)">
+                                                <div class="d-flex justify-content-between">
+                                                    <strong class="text-dark">@DurumGorunumu.Ad(adim)</strong>
+                                                    @if (i <= mevcutSira && Tarih(adim) is string t)
+                                                    {
+                                                        <small class="text-muted">@t</small>
+                                                    }
+                                                </div>
+                                            </li>
+                                        }
+                                    }
+                                </ol>
+                            </section>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/portal.js" asp-append-version="true"></script>
+}

@@ -1,7 +1,7 @@
 @* Index.cshtml — YÖNETİM PANELİ. Adres: "/Yonetim" → YonetimController.Index()
    Model: IstatistikOzeti (Core/Interfaces/IIstatistikServisi.cs).
-   Şu an veri SahteIstatistikServisi'nden (örnek/sabit) geliyor; O-07 şema birleşince
-   gerçek veriye dönecek, bu sayfa HİÇ değişmeyecek (bkz. docs/analiz/gostergeler.md). *@
+   H4-K5 (#41): Veri IstatistikServisi'nden — portaldan gelen GERÇEK başvurular sayılır.
+   Kişi 3'ün kalıcı servisi (#30) gelince aynı sınıf veritabanını sayar; bu sayfa değişmez. *@
 @using BelediyeBasvuru.Core.Interfaces
 @model IstatistikOzeti
 @{
@@ -9,9 +9,11 @@
 }
 
 <h1 class="mb-4">Yönetim Paneli</h1>
+<p><a asp-controller="KullaniciYonetimi" asp-action="Index">Kullanıcı, rol ve birim yönetimi</a></p>
 <p class="text-muted">
     Göstergelerin tanımı ve formülleri: <code>docs/analiz/gostergeler.md</code>.
-    Aşağıdaki veriler şu an <strong>örnektir</strong> (gerçek başvuru şeması henüz birleşmedi).
+    Sayılar portaldan gelen gerçek başvurulardır (Türkiye saatine göre).
+    <a asp-controller="Basvuru" asp-action="Personel">Başvuru işlem paneli</a>
 </p>
 
 @* ===== G1 / G2: üstteki sayı kartları ===== *@
