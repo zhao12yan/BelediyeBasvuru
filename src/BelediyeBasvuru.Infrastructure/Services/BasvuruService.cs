@@ -13,8 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BelediyeBasvuru.Infrastructure.Services;
 
 /// <summary>
-/// H2-K3 & H4-K3: Gerçek EF Core (AppDbContext) tabanlı başvuru servisi.
-/// Veritabanı katmanı ile durum geçiş ve güvenli takip kurallarını bütünleştirir.
+/// H2-K3: Gerçek EF Core (AppDbContext) tabanlı başvuru servisi.
+/// Veritabanı katmanı ile durum geçiş kurallarını (BasvuruGecisKurallari) bütünleştirir.
 /// </summary>
 public class BasvuruService : IBasvuruService
 {
@@ -49,10 +49,11 @@ public class BasvuruService : IBasvuruService
         if (string.IsNullOrWhiteSpace(takipNo))
             return null;
 
+        // Takip numaraları hep büyük harfle kaydedilir; sütunda ToUpper() olmadığı için indeks kullanılır.
         var temizTakipNo = takipNo.Trim().ToUpperInvariant();
         var kayit = _db.Basvurular
             .AsNoTracking()
-            .FirstOrDefault(b => b.TakipNo.ToUpper() == temizTakipNo);
+            .FirstOrDefault(b => b.TakipNo == temizTakipNo);
 
         return kayit is null ? null : DtoyaDonustur(kayit);
     }
@@ -61,11 +62,16 @@ public class BasvuruService : IBasvuruService
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        if (string.IsNullOrWhiteSpace(dto.Baslik))
-            throw new ArgumentException("Başvuru başlığı boş olamaz.", nameof(dto));
+        // Sunucu tarafı doğrulama (H2-K3 #30): ekran zaten doğrular, servis de kendi başına güvenli olmalı.
+        var dogrulama = BasvuruDogrulamaKurallari.OlusturmaDtoDogrula(dto);
+        if (!dogrulama.Basarili)
+            throw new ArgumentException(dogrulama.Mesaj, nameof(dto));
 
-        if (string.IsNullOrWhiteSpace(dto.Aciklama))
-            throw new ArgumentException("Başvuru açıklaması boş olamaz.", nameof(dto));
+        if (BaslangicVerisi.Kategoriler.All(k => k.Id != dto.KategoriId))
+            throw new ArgumentException("Tanımsız başvuru kategorisi.", nameof(dto));
+
+        if (BaslangicVerisi.Mahalleler.All(m => m.Id != dto.MahalleId))
+            throw new ArgumentException("Tanımsız mahalle.", nameof(dto));
 
         var kategoriAdi = BaslangicVerisi.KategoriAdi(dto.KategoriId);
         var geciciTakipNo = $"TMP-{Guid.NewGuid():N}"[..24];
@@ -88,12 +94,17 @@ public class BasvuruService : IBasvuruService
             KullaniciId = dto.KullaniciId
         };
 
+        // Takip no Id'den üretildiği için iki kayıt adımı var; ikisi tek işlemde: hata olursa
+        // "TMP-..." numaralı yarım kayıt kalmaz.
+        using var islem = _db.Database.BeginTransaction();
+
         _db.Basvurular.Add(entity);
         _db.SaveChanges();
 
         entity.TakipNo = $"BLD-{entity.OlusturulmaTarihi.Year}-{entity.Id:D6}-{entity.Id % 10}";
         _db.SaveChanges();
 
+        islem.Commit();
         return entity.Id;
     }
 
@@ -136,78 +147,6 @@ public class BasvuruService : IBasvuruService
 
         _db.SaveChanges();
         return IslemSonucu.Basari($"Başvuru durumu '{dto.HedefDurum}' olarak güncellendi.");
-    }
-
-    // H4-K3 (#39): Takip No + Telefon son 4 hane ile kişisel verisiz güvenli anonim sorgu
-    public AnonimTakipSonucuDto? AnonimTakipSorgula(string takipNo, string telefonSon4Hane)
-    {
-        var (gecerli, temizTakipNo, _) = BasvuruTakipKurallari.TakipNoDogrula(takipNo);
-        if (!gecerli)
-            return null;
-
-        var ustTakipNo = temizTakipNo.ToUpperInvariant();
-        var kayit = _db.Basvurular
-            .AsNoTracking()
-            .FirstOrDefault(b => b.TakipNo.ToUpper() == ustTakipNo);
-
-        if (kayit is null)
-            return null;
-
-        if (!BasvuruTakipKurallari.TelefonSon4HaneDogrula(kayit.Telefon, telefonSon4Hane))
-            return null;
-
-        var dto = DtoyaDonustur(kayit);
-        var baslangicHareketi = new List<BasvuruHareketDto>
-        {
-            new BasvuruHareketDto
-            {
-                EskiDurum = null,
-                YeniDurum = dto.Durum,
-                IslemYapanRol = KullaniciRolu.Vatandas,
-                Gerekce = "Başvuru oluşturuldu.",
-                IslemTarihi = dto.OlusturmaTarihi
-            }
-        };
-
-        return BasvuruTakipKurallari.AnonimSonucaDonustur(dto, baslangicHareketi);
-    }
-
-    // H4-K3 (#39): Vatandaşın kendi başvurularını sayfalı ve filtreli listeleme
-    public SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string oturumTcKimlikNo, BasvurularimFiltreDto? filtre = null)
-    {
-        var tumDto = TumBasvurulariGetir();
-        return BasvuruTakipKurallari.BasvurularimFiltreleVeSayfala(tumDto, oturumTcKimlikNo, filtre);
-    }
-
-    // H4-K3 (#39): Sahiplik kontrollü başvuru detayı ve durum geçmişi
-    public VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string oturumTcKimlikNo)
-    {
-        var kayit = _db.Basvurular
-            .AsNoTracking()
-            .FirstOrDefault(b => b.Id == basvuruId);
-
-        if (kayit is null)
-            return null;
-
-        var dto = DtoyaDonustur(kayit);
-        if (!BasvuruTakipKurallari.SahiplikDogrula(oturumTcKimlikNo, dto.TcKimlikNo))
-            return null;
-
-        return new VatandasBasvuruDetayDto
-        {
-            Basvuru = dto,
-            DurumGecmisi = new List<BasvuruHareketDto>
-            {
-                new BasvuruHareketDto
-                {
-                    EskiDurum = null,
-                    YeniDurum = dto.Durum,
-                    IslemYapanRol = KullaniciRolu.Vatandas,
-                    Gerekce = "Başvuru oluşturuldu.",
-                    IslemTarihi = dto.OlusturmaTarihi
-                }
-            }
-        };
     }
 
     private static BasvuruDetayDto DtoyaDonustur(Basvuru b)
@@ -333,3 +272,4 @@ public class BasvuruService : IBasvuruService
             .ToList();
     }
 }
+
