@@ -1,0 +1,115 @@
+@model BasvuruDetaySayfasi
+@using System.Globalization
+@*
+    Başvuru ayrıntısı: sahibi, kaydın birimindeki personel ve yönetici görebilir (ErisimKurallari, H3-K1).
+    Fotoğraflar /Basvuru/Fotograf üzerinden yetki kontrolüyle gelir; durum geçmişi denetim kaydından (H6-K1).
+*@
+@{
+    var b = Model.Basvuru;
+    ViewData["Title"] = $"Başvuru {b.TakipNo}";
+    ViewData["TamGenislik"] = true;
+    var personelMi = User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.BirimPersoneli) || User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.Yonetici);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
+}
+
+<div class="portal pt-4">
+    <div class="container mb-5">
+        <div class="main-card">
+            <div class="card-header-bm d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <span class="badge @DurumGorunumu.Rozet(b.Durum) mb-1">@DurumGorunumu.Ad(b.Durum)</span>
+                    <h1 class="fw-bold mb-0 h4 baslik-renk">@b.Konu</h1>
+                    <span class="font-monospace small text-muted">@b.TakipNo</span>
+                </div>
+                @if (personelMi)
+                {
+                    <a class="btn btn-sm btn-outline-dark" asp-action="Personel">İşlem paneline dön</a>
+                }
+                else
+                {
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="Basvurularim">Başvurularım</a>
+                }
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    <div class="col-lg-7">
+                        <dl class="row small mb-4">
+                            <dt class="col-sm-4 text-muted fw-normal">Kategori</dt>
+                            <dd class="col-sm-8">@PortalSecenekleri.KategoriAdi(b.KategoriId)</dd>
+                            <dt class="col-sm-4 text-muted fw-normal">Sorumlu birim</dt>
+                            <dd class="col-sm-8">@PortalSecenekleri.BirimAdi(b.BirimId)</dd>
+                            <dt class="col-sm-4 text-muted fw-normal">Mahalle / adres</dt>
+                            <dd class="col-sm-8">@PortalSecenekleri.MahalleAdi(b.MahalleId)@(string.IsNullOrWhiteSpace(b.AdresTarifi) ? "" : " / " + b.AdresTarifi)</dd>
+                            @if (b.Enlem is double enlem && b.Boylam is double boylam)
+                            {
+                                var e = enlem.ToString("0.000000", CultureInfo.InvariantCulture);
+                                var y = boylam.ToString("0.000000", CultureInfo.InvariantCulture);
+                                <dt class="col-sm-4 text-muted fw-normal">Konum</dt>
+                                <dd class="col-sm-8">
+                                    <a href="https://www.openstreetmap.org/?mlat=@e&amp;mlon=@y#map=17/@e/@y" target="_blank" rel="noopener noreferrer">@e, @y</a>
+                                </dd>
+                            }
+                            <dt class="col-sm-4 text-muted fw-normal">Kayıt tarihi</dt>
+                            <dd class="col-sm-8">@b.OlusturmaTarihi.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</dd>
+                        </dl>
+
+                        <h2 class="h6 fw-bold">Açıklama</h2>
+                        <p class="p-3 bg-light rounded border small text-secondary ozet-metin">@b.Aciklama</p>
+
+                        <h2 class="h6 fw-bold mt-4">Fotoğraflar</h2>
+                        @if (b.FotografYollari.Count == 0)
+                        {
+                            <p class="text-muted small">Fotoğraf yüklenmemiş.</p>
+                        }
+                        else
+                        {
+                            <div class="row g-2">
+                                @for (var i = 0; i < b.FotografYollari.Count; i++)
+                                {
+                                    var adres = Url.Action("Fotograf", new { id = b.TakipNo, sira = i });
+                                    <div class="col-4">
+                                        <a href="@adres" target="_blank" rel="noopener">
+                                            <img src="@adres" alt="Başvuru fotoğrafı @(i + 1)" loading="lazy" class="img-fluid rounded border basvuru-foto" />
+                                        </a>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col-lg-5">
+                        <h2 class="h6 fw-bold">Durum Geçmişi</h2>
+                        @if (Model.Gecmis.Count == 0)
+                        {
+                            <p class="text-muted small">Kayıt yok.</p>
+                        }
+                        else
+                        {
+                            <ol class="timeline list-unstyled mb-0">
+                                @foreach (var g in Model.Gecmis)
+                                {
+                                    var sinif = g.Iz.Durum == BelediyeBasvuru.Core.Enums.BasvuruDurumu.Reddedildi ? "rejected" : "completed";
+                                    <li class="timeline-item @sinif">
+                                        <div class="d-flex justify-content-between flex-wrap gap-1">
+                                            <strong class="text-dark">@DurumGorunumu.Ad(g.Iz.Durum)</strong>
+                                            <small class="text-muted">@g.ZamanUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</small>
+                                        </div>
+                                        <div class="small text-muted">@DurumGorunumu.RolAdi(g.Iz.YapanRol)</div>
+                                        @if (!string.IsNullOrWhiteSpace(g.Iz.Not))
+                                        {
+                                            <p class="mb-0 small text-secondary">@g.Iz.Not</p>
+                                        }
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

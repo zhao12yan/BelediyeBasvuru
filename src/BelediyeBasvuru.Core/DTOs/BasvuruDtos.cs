@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using BelediyeBasvuru.Core.Enums;
+using BelediyeBasvuru.Core.Yetki;
 
 namespace BelediyeBasvuru.Core.DTOs
 {
@@ -25,19 +27,32 @@ namespace BelediyeBasvuru.Core.DTOs
         public double? Enlem { get; set; }
         public double? Boylam { get; set; }
 
+        // Adım 3: Fotoğraflar — IDosyaDepolamaServisi'nin döndürdüğü yollar (web kökü dışında, GUID adlı).
+        public List<string> FotografYollari { get; set; } = new();
+
         // Adım 4: Onay
         public bool KvkkOnayi { get; set; }
+
+        // Başvuruyu oluşturan vatandaşın kullanıcı Id'si (AspNetUsers.Id). Formdan DEĞİL, oturumdan gelir.
+        public string? KullaniciId { get; set; }
     }
 
     /// <summary>
     /// Başvuru listeleme ve detay ekranlarına dönecek çıktı modeli.
     /// </summary>
-    public class BasvuruDetayDto
+    public class BasvuruDetayDto : IYetkiliKayit
     {
+        // H3-K1: Fotoğraf/detay erişimi ErisimKurallari.ErisebilirMi ile (sahip / aynı birim / yönetici).
+        string? IYetkiliKayit.SahipKullaniciId => KullaniciId;
+
         public int Id { get; set; }
         public string TakipNo { get; set; } = string.Empty;
         public string TcKimlikNo { get; set; } = string.Empty;
         public string AdSoyad { get; set; } = string.Empty;
+        // FR-20: Girişsiz sorgu "takip no + telefonun son 4 hanesi" ile yapılır; bu yüzden telefon saklanır.
+        public string? Telefon { get; set; }
+        // Kaydın sahibi (vatandaş). H3-K1 erişim kuralı ve "Başvurularım" için.
+        public string? KullaniciId { get; set; }
         public int KategoriId { get; set; }
         public int MahalleId { get; set; }
         public string? AdresTarifi { get; set; }
@@ -48,6 +63,7 @@ namespace BelediyeBasvuru.Core.DTOs
         public string Konu { get; set; } = string.Empty;
         public string Aciklama { get; set; } = string.Empty;
         public BasvuruDurumu Durum { get; set; }
+        public List<string> FotografYollari { get; set; } = new();
         public DateTime OlusturmaTarihi { get; set; }
         public DateTime? GuncellemeTarihi { get; set; }
     }
