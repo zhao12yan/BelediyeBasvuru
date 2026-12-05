@@ -56,13 +56,18 @@ public class PortalTestUygulamasi : TestUygulamasi
 
 /// <summary>
 /// K2 portal ekranlarının (Razor + JS) sunucu tarafı: /Basvuru/Olustur, Basarili, Sorgula, Personel, Guncelle.
-/// Başvuru servisi bellek içi Mock (Singleton) olduğu için her test kendi başvurusunu oluşturur.
+/// Başvuru servisi Scoped (EF Core) olduğu için servis çağrıları CreateScope() üzerinden yapılır;
+/// her test kendi başvurusunu oluşturur.
 /// </summary>
 public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixture<PortalTestUygulamasi>
 {
     private static readonly byte[] PngImzasi = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52];
 
-    private IBasvuruService Servis => factory.Services.GetRequiredService<IBasvuruService>();
+    private T Servisle<T>(Func<IBasvuruService, T> islem)
+    {
+        using var kapsam = factory.Services.CreateScope();
+        return islem(kapsam.ServiceProvider.GetRequiredService<IBasvuruService>());
+    }
 
     // Razor Türkçe harfleri kodlar (ş → &#x15F;); metin aramadan önce HTML çözülür.
     private static async Task<string> MetinAsync(HttpResponseMessage yanit) =>
@@ -112,7 +117,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         var konum = yanit.Headers.Location!.OriginalString;
         Assert.StartsWith("/Basvuru/Basarili?takipNo=", konum);
         var takipNo = Uri.UnescapeDataString(konum.Split('=')[1]);
-        return Assert.IsType<BasvuruDetayDto>(Servis.BasvuruGetirByTakipNo(takipNo));
+        return Assert.IsType<BasvuruDetayDto>(Servisle(s => s.BasvuruGetirByTakipNo(takipNo)));
     }
 
     private async Task<BasvuruDetayDto> YeniBasvuruAsync(int kategori = 1, string telefon = "05321234567")
@@ -212,7 +217,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
     public async Task Olustur_GecersizHaritaNoktasi_Reddedilir(string enlem, string boylam)
     {
         var istemci = await VatandasAsync();
-        var once = Servis.TumBasvurulariGetir().Count;
+        var once = Servisle(s => s.TumBasvurulariGetir().Count);
         var alanlar = GecerliAlanlar();
         alanlar["Enlem"] = enlem;
         alanlar["Boylam"] = boylam;
@@ -221,7 +226,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
         Assert.Contains("Batman il sınırları içinde", await SunucuHatalariAsync(yanit));
-        Assert.Equal(once, Servis.TumBasvurulariGetir().Count);
+        Assert.Equal(once, Servisle(s => s.TumBasvurulariGetir().Count));
     }
 
     [Fact]
@@ -241,13 +246,13 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
     public async Task Olustur_UzantisiPngAmaIcerigiDegil_Reddedilir()
     {
         var istemci = await VatandasAsync();
-        var once = Servis.TumBasvurulariGetir().Count;
+        var once = Servisle(s => s.TumBasvurulariGetir().Count);
 
         var yanit = await BasvuruGonderAsync(istemci, GecerliAlanlar(), ("sahte.png", "<script>alert(1)</script>"u8.ToArray()));
 
         Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
         Assert.Contains("JPG, PNG veya WebP olmalı", await SunucuHatalariAsync(yanit));
-        Assert.Equal(once, Servis.TumBasvurulariGetir().Count);
+        Assert.Equal(once, Servisle(s => s.TumBasvurulariGetir().Count));
     }
 
     [Fact]
@@ -282,10 +287,12 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
     [Fact]
     public async Task Basarili_BaskasininTakipNumarasi_404()
     {
-        // Seed kaydın sahibi yok; giriş yapmış vatandaş onun ekranını göremez.
+        // Gerçek veritabanında örnek kayıt yok: başka bir vatandaşın kaydı oluşturulur;
+        // giriş yapmış vatandaş onun ekranını göremez.
+        var baskasi = BaskasininBasvurusu();
         var istemci = await VatandasAsync();
 
-        var yanit = await istemci.GetAsync("/Basvuru/Basarili?takipNo=BLD-2026-000001-1");
+        var yanit = await istemci.GetAsync($"/Basvuru/Basarili?takipNo={baskasi.TakipNo}");
 
         Assert.Equal(HttpStatusCode.NotFound, yanit.StatusCode);
     }
@@ -367,7 +374,6 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         Assert.Contains(kendi.TakipNo, html);
         Assert.DoesNotContain(kuyrukta.TakipNo, html);
-        Assert.DoesNotContain("BLD-2026-000001-1", html);
     }
 
     [Fact]
@@ -391,7 +397,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         Assert.Equal(HttpStatusCode.Redirect, islemde.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, cozuldu.StatusCode);
-        Assert.Equal(BasvuruDurumu.Cozuldu, Servis.BasvuruGetirById(kayit.Id)!.Durum);
+        Assert.Equal(BasvuruDurumu.Cozuldu, Servisle(s => s.BasvuruGetirById(kayit.Id))!.Durum);
     }
 
     [Fact]
@@ -405,7 +411,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         await GuncelleAsync(istemci, kayit.Id, BasvuruDurumu.Kapatildi);
 
-        Assert.Equal(BasvuruDurumu.Cozuldu, Servis.BasvuruGetirById(kayit.Id)!.Durum);
+        Assert.Equal(BasvuruDurumu.Cozuldu, Servisle(s => s.BasvuruGetirById(kayit.Id))!.Durum);
     }
 
     [Fact]
@@ -417,7 +423,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         var yanit = await GuncelleAsync(istemci, baskaBirim.Id, BasvuruDurumu.Reddedildi, "Yetki dışı başvuru.");
 
         Assert.Contains("/Hesap/ErisimEngellendi", yanit.Headers.Location?.OriginalString);
-        Assert.Equal(BasvuruDurumu.Atandi, Servis.BasvuruGetirById(baskaBirim.Id)!.Durum);
+        Assert.Equal(BasvuruDurumu.Atandi, Servisle(s => s.BasvuruGetirById(baskaBirim.Id))!.Durum);
     }
 
     [Fact]
@@ -428,7 +434,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         await GuncelleAsync(istemci, kayit.Id, BasvuruDurumu.Islemde, "ok");
 
-        Assert.Equal(BasvuruDurumu.Atandi, Servis.BasvuruGetirById(kayit.Id)!.Durum);
+        Assert.Equal(BasvuruDurumu.Atandi, Servisle(s => s.BasvuruGetirById(kayit.Id))!.Durum);
     }
 
     [Fact]
@@ -440,14 +446,14 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         await GuncelleAsync(istemci, kuyrukta.Id, BasvuruDurumu.Reddedildi, "Belediyenin yetki alanı dışında.");
 
-        Assert.Equal(BasvuruDurumu.Reddedildi, Servis.BasvuruGetirById(kuyrukta.Id)!.Durum);
+        Assert.Equal(BasvuruDurumu.Reddedildi, Servisle(s => s.BasvuruGetirById(kuyrukta.Id))!.Durum);
     }
 
     // ===== Fotoğraf (H3-K1 erişim kuralı) =====
 
-    private BasvuruDetayDto BaskasininBasvurusu()
+    private BasvuruDetayDto BaskasininBasvurusu() => Servisle(s =>
     {
-        var id = Servis.BasvuruOlustur(new BasvuruOlusturDto
+        var id = s.BasvuruOlustur(new BasvuruOlusturDto
         {
             KullaniciId = "baska-vatandas-id",
             AdSoyad = "Başka Vatandaş",
@@ -458,8 +464,8 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
             MahalleId = 101,
             KvkkOnayi = true
         });
-        return Servis.BasvuruGetirById(id)!;
-    }
+        return s.BasvuruGetirById(id)!;
+    });
 
     [Fact]
     public async Task Fotograf_SahibiVeAyniBirimPersoneli_Gorur()
