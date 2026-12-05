@@ -13,8 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BelediyeBasvuru.Infrastructure.Services;
 
 /// <summary>
-/// H2-K3: Gerçek EF Core (AppDbContext) tabanlı başvuru servisi.
-/// Veritabanı katmanı ile durum geçiş kurallarını (BasvuruGecisKurallari) bütünleştirir.
+/// H2-K3 & H4-K3: Gerçek EF Core (AppDbContext) tabanlı başvuru servisi.
+/// Veritabanı katmanı ile durum geçiş ve güvenli takip kurallarını bütünleştirir.
 /// </summary>
 public class BasvuruService : IBasvuruService
 {
@@ -136,6 +136,78 @@ public class BasvuruService : IBasvuruService
 
         _db.SaveChanges();
         return IslemSonucu.Basari($"Başvuru durumu '{dto.HedefDurum}' olarak güncellendi.");
+    }
+
+    // H4-K3 (#39): Takip No + Telefon son 4 hane ile kişisel verisiz güvenli anonim sorgu
+    public AnonimTakipSonucuDto? AnonimTakipSorgula(string takipNo, string telefonSon4Hane)
+    {
+        var (gecerli, temizTakipNo, _) = BasvuruTakipKurallari.TakipNoDogrula(takipNo);
+        if (!gecerli)
+            return null;
+
+        var ustTakipNo = temizTakipNo.ToUpperInvariant();
+        var kayit = _db.Basvurular
+            .AsNoTracking()
+            .FirstOrDefault(b => b.TakipNo.ToUpper() == ustTakipNo);
+
+        if (kayit is null)
+            return null;
+
+        if (!BasvuruTakipKurallari.TelefonSon4HaneDogrula(kayit.Telefon, telefonSon4Hane))
+            return null;
+
+        var dto = DtoyaDonustur(kayit);
+        var baslangicHareketi = new List<BasvuruHareketDto>
+        {
+            new BasvuruHareketDto
+            {
+                EskiDurum = null,
+                YeniDurum = dto.Durum,
+                IslemYapanRol = KullaniciRolu.Vatandas,
+                Gerekce = "Başvuru oluşturuldu.",
+                IslemTarihi = dto.OlusturmaTarihi
+            }
+        };
+
+        return BasvuruTakipKurallari.AnonimSonucaDonustur(dto, baslangicHareketi);
+    }
+
+    // H4-K3 (#39): Vatandaşın kendi başvurularını sayfalı ve filtreli listeleme
+    public SayfaliBasvuruSonucuDto KullaniciBasvurulariniGetir(string oturumTcKimlikNo, BasvurularimFiltreDto? filtre = null)
+    {
+        var tumDto = TumBasvurulariGetir();
+        return BasvuruTakipKurallari.BasvurularimFiltreleVeSayfala(tumDto, oturumTcKimlikNo, filtre);
+    }
+
+    // H4-K3 (#39): Sahiplik kontrollü başvuru detayı ve durum geçmişi
+    public VatandasBasvuruDetayDto? VatandasBasvuruDetayGetir(int basvuruId, string oturumTcKimlikNo)
+    {
+        var kayit = _db.Basvurular
+            .AsNoTracking()
+            .FirstOrDefault(b => b.Id == basvuruId);
+
+        if (kayit is null)
+            return null;
+
+        var dto = DtoyaDonustur(kayit);
+        if (!BasvuruTakipKurallari.SahiplikDogrula(oturumTcKimlikNo, dto.TcKimlikNo))
+            return null;
+
+        return new VatandasBasvuruDetayDto
+        {
+            Basvuru = dto,
+            DurumGecmisi = new List<BasvuruHareketDto>
+            {
+                new BasvuruHareketDto
+                {
+                    EskiDurum = null,
+                    YeniDurum = dto.Durum,
+                    IslemYapanRol = KullaniciRolu.Vatandas,
+                    Gerekce = "Başvuru oluşturuldu.",
+                    IslemTarihi = dto.OlusturmaTarihi
+                }
+            }
+        };
     }
 
     private static BasvuruDetayDto DtoyaDonustur(Basvuru b)
@@ -261,4 +333,3 @@ public class BasvuruService : IBasvuruService
             .ToList();
     }
 }
-
