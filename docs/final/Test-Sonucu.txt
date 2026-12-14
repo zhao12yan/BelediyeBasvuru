@@ -1,0 +1,9 @@
+14 Aralık 2026  /  .NET 10, xUnit, SQLite ve SQL Server LocalDB
+Başarılı!  - Başarısız:     0, Başarılı:   185, Atlanan:     0, Toplam:   185, Süre: 10 s - BelediyeBasvuru.Tests.dll (net10.0)
+SQL bağlantısı tanımlı, VERITABANI_TESTI_ZORUNLU=1.
+dotnet test --no-restore
+dotnet ef migrations has-pending-model-changes ile fark bulunmadı.
+Chrome provası geçti. Fotoğraf, durum, canlı sayaç, itiraz, ikinci çözüm, kapanış, okundu ve yayın denendi.
+390 px genişlikte ana sayfa, kurum, form, başvurularım, detay ve bildirim sayfaları denendi.
+Yedek kopya üzerinde CHECKDB ve SHA-256 doğrulaması geçti.
+Gerçek katılımcı kabulü ve SUS puanı ölçülmedi.

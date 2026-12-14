@@ -17,6 +17,10 @@ public class Basvuru
 
     public string Aciklama { get; set; } = string.Empty;
 
+    public int? MahalleId { get; set; }
+    public int? HizmetId { get; set; }
+    public int? BirimId { get; set; }
+    public string? PersonelId { get; set; }
     public string Kategori { get; set; } = string.Empty;
 
     public string? Konum { get; set; }

@@ -309,6 +309,7 @@
 
             const secim = document.getElementById('proc-new-status');
             secim.replaceChildren();
+            document.getElementById("hedef").value = "";
             const sonrakiler = JSON.parse(d.sonraki || '[]');
             sonrakiler.forEach(function (s) {
                 const secenek = document.createElement('option');

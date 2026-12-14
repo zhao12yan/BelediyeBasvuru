@@ -49,6 +49,8 @@ public static class VeritabaniHazirlayici
         {
             await OrnekHesapOlusturAsync(userManager, hesap, logger);
         }
+        if (ayarlar.GetValue<bool>("SunumVerisi") && !db.Basvurular.Any())
+            await SunumKayitlari.Ekle(db, userManager);
     }
 
     private static async Task OrnekHesapOlusturAsync(UserManager<Kullanici> userManager, OrnekHesap hesap, ILogger logger)

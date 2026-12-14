@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     @* Sekme başlığı: her sayfa ViewData["Title"] ile kendi adını verir. *@
     <title>@ViewData["Title"] - BelediyeBaşvuru</title>
+    <link rel="icon" type="image/jpeg" href="~/img/batman-belediyesi.jpg" asp-append-version="true" />
     <script type="importmap"></script>
     @* "~/" → wwwroot klasörü. asp-append-version → dosya değişince tarayıcı eski kopyayı kullanmasın. *@
     @* 1) Yerel yazı tipi (internet gerekmez). *@
@@ -43,15 +44,9 @@
         @* navbar-expand-lg → geniş ekranda menü yan yana; dar ekranda (telefon) "hamburger" butonuna katlanır. *@
         <nav class="navbar navbar-expand-lg ana-menu">
             <div class="container">
-                @* Logo: asp-controller/asp-action → doğru adresi (/) kendisi üretir. Logo SVG ile çizildi, resim dosyası yok. *@
+                @* Logo: asp-controller/asp-action → doğru adresi (/) kendisi üretir. Resmî logo yerel dosyadan yüklenir. *@
                 <a class="navbar-brand marka" asp-area="" asp-controller="Home" asp-action="Index">
-                    <span class="marka-isaret" aria-hidden="true">
-                        <svg viewBox="0 0 40 40"><path d="M8 30h24M11 30V19h18v11M15 19v-2a5 5 0 0 1 10 0v2M20 12V9M17 30v-6h6v6" /></svg>
-                    </span>
-                    <span class="marka-yazi">
-                        <strong>BelediyeBaşvuru</strong>
-                        <small>Batman Belediyesi</small>
-                    </span>
+                    <img class="marka-logo" src="~/img/batman-belediyesi.jpg" asp-append-version="true" width="112" height="62" alt="Batman Belediyesi" />
                 </a>
                 @* Telefonda görünen menü aç/kapat butonu; Bootstrap JS #anaMenu'yü açıp kapatır. *@
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu" aria-controls="anaMenu"
@@ -62,9 +57,9 @@
                     @* Menü bağlantıları. "#kategoriler" gibi olanlar ana sayfadaki bölümlere kaydırır. *@
                     <ul class="navbar-nav mx-lg-auto">
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#kategoriler">Hizmetler</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#nasil-calisir">Nasıl Çalışır?</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#duyurular">Duyurular</a></li>
+                        <li class="nav-item"><a class="nav-link" href="/Kurum">Hizmetler</a></li>
+                        <li class="nav-item"><a class="nav-link" href="/#nasil-calisir">Nasıl Çalışır?</a></li>
+                        <li class="nav-item"><a class="nav-link" href="/Kurum/Duyurular">Duyurular</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">KVKK</a></li>
                         @* Role göre kısayollar. Yalnız gösterim kolaylığı: asıl yetki kontrolü controller politikalarındadır. *@
                         @if (User.IsInRole(BelediyeBasvuru.Core.Yetki.Roller.Vatandas))
@@ -85,6 +80,15 @@
             </div>
         </nav>
     </header>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <div class="container d-flex justify-content-end gap-3 py-2">
+            <a id="canli" href="/Bildirim" role="status"></a>
+            <a href="/Bildirim">Bildirimler <span id="sayi" class="badge bg-danger"></span></a>
+        </div>
+        <script src="~/js/signalr.min.js"></script>
+        <script src="~/js/canli.js" asp-append-version="true"></script>
+    }
 
     @* Sayfa ViewData["TamGenislik"] = true derse (ana sayfa gibi) içerik kenardan kenara yayılır;
        demezse içerik ortada, kenar boşluklu bir kutuya (container) konur. *@
@@ -109,13 +113,7 @@
             <div class="row g-4">
                 <div class="col-lg-5">
                     <div class="marka marka-acik mb-3">
-                        <span class="marka-isaret" aria-hidden="true">
-                            <svg viewBox="0 0 40 40"><path d="M8 30h24M11 30V19h18v11M15 19v-2a5 5 0 0 1 10 0v2M20 12V9M17 30v-6h6v6" /></svg>
-                        </span>
-                        <span class="marka-yazi">
-                            <strong>BelediyeBaşvuru</strong>
-                            <small>Batman Belediyesi</small>
-                        </span>
+                        <img class="marka-logo" src="~/img/batman-belediyesi.jpg" asp-append-version="true" width="112" height="62" alt="Batman Belediyesi" />
                     </div>
                     <p class="mb-0">Talep, şikayet ve önerilerinizi fotoğraf ve konumla iletin; takip numaranızla her adımı izleyin.</p>
                 </div>
@@ -124,7 +122,7 @@
                     <ul class="list-unstyled footer-liste">
                         <li><a asp-area="" asp-controller="Basvuru" asp-action="Olustur">Başvuru Oluştur</a></li>
                         <li><a asp-area="" asp-controller="Basvuru" asp-action="Sorgula">Başvuru Sorgula</a></li>
-                        <li><a href="#kategoriler">Hizmet Kategorileri</a></li>
+                        <li><a href="/Kurum">Hizmet Kategorileri</a></li>
                         <li><a asp-area="" asp-controller="Home" asp-action="Privacy">KVKK / Gizlilik</a></li>
                     </ul>
                 </div>

@@ -86,6 +86,7 @@ public class DurumFormu
 {
     public int BasvuruId { get; set; }
 
+    public int? HedefBirimId { get; set; }
     public BasvuruDurumu HedefDurum { get; set; }
 
     /// <summary>

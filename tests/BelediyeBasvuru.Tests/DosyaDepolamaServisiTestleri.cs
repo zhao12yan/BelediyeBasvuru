@@ -1,3 +1,6 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Metadata.Profiles.Exif;
 
 using BelediyeBasvuru.Infrastructure.Services;
 using Microsoft.Extensions.FileProviders;
@@ -30,11 +33,12 @@ public class DosyaDepolamaServisiTestleri : IDisposable
     [Fact]
     public async Task GecerliPng_DosyayiKaydeder()
     {
-        // PNG dosya imzası
-        byte[] icerik =
-        {
-            137, 80, 78, 71, 13, 10, 26, 10
-        };
+        using var resim = new Image<Rgba32>(2, 2);
+        resim.Metadata.ExifProfile = new ExifProfile();
+        resim.Metadata.ExifProfile.SetValue(ExifTag.Artist, "Deneme");
+        using var png = new MemoryStream();
+        resim.SaveAsPng(png);
+        var icerik = png.ToArray();
 
         using var stream = new MemoryStream(icerik);
 
@@ -53,6 +57,16 @@ public class DosyaDepolamaServisiTestleri : IDisposable
             yol.Replace('/', Path.DirectorySeparatorChar));
 
         Assert.True(File.Exists(tamYol));
+        using var tekrar = Image.Load(tamYol);
+        Assert.Null(tekrar.Metadata.ExifProfile);
+    }
+
+    [Fact]
+    public async Task SadeceImzaIcerenPngReddedilir()
+    {
+        using var veri = new MemoryStream(new byte[] { 137,80,78,71,13,10,26,10 });
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _servis.KaydetAsync(veri,"sahte.png","image/png",veri.Length));
     }
 
     [Fact]

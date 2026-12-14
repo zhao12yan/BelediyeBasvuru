@@ -8,7 +8,7 @@
 
   <ItemGroup>
     <!-- IdentityUser sınıfı için gerekli (Kullanici bu sınıftan türer). EF Core içermez, sadece modeli verir. -->
-    <PackageReference Include="Microsoft.Extensions.Identity.Stores" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Stores" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

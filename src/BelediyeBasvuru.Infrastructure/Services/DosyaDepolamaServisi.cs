@@ -1,3 +1,6 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Processing;
 
 using BelediyeBasvuru.Core.Interfaces;
 using Microsoft.Extensions.Hosting;
@@ -31,6 +34,7 @@ public class DosyaDepolamaServisi : IDosyaDepolamaServisi
 
         var uzanti = Path.GetExtension(dosyaAdi).ToLowerInvariant();
 
+        if (uzanti == ".jpeg") uzanti = ".jpg";
         var izinliTurler = new Dictionary<string, string>
         {
             [".jpg"] = "image/jpeg",
@@ -84,6 +88,34 @@ public class DosyaDepolamaServisi : IDosyaDepolamaServisi
 
         if (!gecerliImza)
             throw new InvalidOperationException("Dosya gerçek bir görsel değil.");
+
+        // Tek kareyi yeniden kodla. Yönü piksele uygula, GPS ve diğer üst verileri çıkar.
+        try
+        {
+            var bilgi = Image.Identify(icerik);
+            if ((long)bilgi.Width * bilgi.Height > 20000000)
+                throw new InvalidOperationException("Fotoğraf en çok 20 megapiksel olabilir.");
+            using var resim = Image.Load(new DecoderOptions { MaxFrames = 1 }, icerik);
+            resim.Mutate(x => x.AutoOrient());
+            resim.Metadata.ExifProfile = null;
+            resim.Metadata.XmpProfile = null;
+            resim.Metadata.IptcProfile = null;
+            resim.Metadata.IccProfile = null;
+            memoryStream.SetLength(0);
+            IImageEncoder kodlayici = uzanti switch
+            {
+                ".jpg" => new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { SkipMetadata = true },
+                ".png" => new SixLabors.ImageSharp.Formats.Png.PngEncoder { SkipMetadata = true },
+                _ => new SixLabors.ImageSharp.Formats.Webp.WebpEncoder { SkipMetadata = true }
+            };
+            await resim.SaveAsync(memoryStream, kodlayici, cancellationToken);
+            if (memoryStream.Length > MaksimumBoyut)
+                throw new InvalidOperationException("İşlenen fotoğraf 5 MB sınırını aşıyor.");
+        }
+        catch (Exception ex) when (ex is ImageFormatException or NotSupportedException or ArgumentException)
+        {
+            throw new InvalidOperationException("Fotoğraf okunamadı.", ex);
+        }
 
         // Kullanıcının dosya adını kullanma; rastgele isim üret.
         var yeniDosyaAdi = $"{Guid.NewGuid():N}{uzanti}";

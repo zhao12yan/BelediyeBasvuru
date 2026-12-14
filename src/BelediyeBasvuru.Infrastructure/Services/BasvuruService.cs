@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -67,13 +67,14 @@ public class BasvuruService : IBasvuruService
         if (!dogrulama.Basarili)
             throw new ArgumentException(dogrulama.Mesaj, nameof(dto));
 
-        if (BaslangicVerisi.Kategoriler.All(k => k.Id != dto.KategoriId))
+        var hizmet = _db.Hizmetler.FirstOrDefault(k => k.Id == dto.KategoriId && k.AktifMi && k.Birim.AktifMi);
+        if (hizmet is null)
             throw new ArgumentException("Tanımsız başvuru kategorisi.", nameof(dto));
 
         if (BaslangicVerisi.Mahalleler.All(m => m.Id != dto.MahalleId))
             throw new ArgumentException("Tanımsız mahalle.", nameof(dto));
 
-        var kategoriAdi = BaslangicVerisi.KategoriAdi(dto.KategoriId);
+        var kategoriAdi = hizmet.Ad;
         var geciciTakipNo = $"TMP-{Guid.NewGuid():N}"[..24];
 
         var entity = new Basvuru
@@ -85,7 +86,9 @@ public class BasvuruService : IBasvuruService
             Baslik = dto.Baslik.Trim(),
             Aciklama = dto.Aciklama.Trim(),
             Kategori = kategoriAdi,
-            Konum = KonumMetniOlustur(dto.MahalleId, null, dto.AdresTarifi),
+            HizmetId = hizmet.Id,
+            MahalleId = dto.MahalleId,
+            Konum = dto.AdresTarifi?.Trim(),
             FotografYolu = FotografYoluBirlestir(dto.FotografYollari),
             Enlem = dto.Enlem,
             Boylam = dto.Boylam,
@@ -96,7 +99,7 @@ public class BasvuruService : IBasvuruService
 
         // Takip no Id'den üretildiği için iki kayıt adımı var; ikisi tek işlemde: hata olursa
         // "TMP-..." numaralı yarım kayıt kalmaz.
-        using var islem = _db.Database.BeginTransaction();
+        using var islem = _db.Database.CurrentTransaction == null ? _db.Database.BeginTransaction() : null;
 
         _db.Basvurular.Add(entity);
         _db.SaveChanges();
@@ -104,7 +107,7 @@ public class BasvuruService : IBasvuruService
         entity.TakipNo = $"BLD-{entity.OlusturulmaTarihi.Year}-{entity.Id:D6}-{entity.Id % 10}";
         _db.SaveChanges();
 
-        islem.Commit();
+        islem?.Commit();
         return entity.Id;
     }
 
@@ -142,13 +145,19 @@ public class BasvuruService : IBasvuruService
             return dogrulama;
         }
 
+        if (dto.HedefDurum == BasvuruDurumu.Atandi &&
+            !_db.Birimler.Any(b => b.Id == dto.HedefBirimId && b.AktifMi))
+            return IslemSonucu.Hata("Aktif bir hedef birim seçin.");
         kayit.Durum = dto.HedefDurum.ToString();
 
         var hedefBirimId = dto.HedefDurum == BasvuruDurumu.Atandi && dto.HedefBirimId.HasValue
             ? dto.HedefBirimId
             : mevcutDto.BirimId;
 
-        kayit.Konum = KonumMetniOlustur(mevcutDto.MahalleId, hedefBirimId, mevcutDto.AdresTarifi);
+        if (kayit.BirimId != hedefBirimId) kayit.PersonelId = null;
+        kayit.BirimId = hedefBirimId;
+        kayit.MahalleId = mevcutDto.MahalleId;
+        kayit.Konum = mevcutDto.AdresTarifi;
 
         // 2. katman: Durum sütunu eşzamanlılık belirteci (BasvuruConfiguration). UPDATE ... WHERE Durum = <okunan>
         // olur; okuma ile yazma arasında başka bir istek durumu değiştirdiyse hiçbir satır güncellenmez.
@@ -277,9 +286,10 @@ public class BasvuruService : IBasvuruService
             .FirstOrDefault(k => string.Equals(k.Ad, b.Kategori, StringComparison.OrdinalIgnoreCase));
 
         var durum = DurumuCoz(b.Durum);
-        var (mahalleId, kayitliBirimId, adresTarifi) = KonumMetniAyir(b.Konum);
+        var (mahalleId, kayitliBirimId, adresTarifi) = b.MahalleId.HasValue
+            ? (b.MahalleId.Value, b.BirimId, b.Konum) : KonumMetniAyir(b.Konum);
 
-        int? birimId = kayitliBirimId ?? (durum == BasvuruDurumu.Yeni ? null : kategori?.BirimId);
+        int? birimId = b.BirimId ?? kayitliBirimId ?? (durum == BasvuruDurumu.Yeni ? null : kategori?.BirimId);
 
         return new BasvuruDetayDto
         {
@@ -288,7 +298,7 @@ public class BasvuruService : IBasvuruService
             AdSoyad = b.AdSoyad,
             Telefon = string.IsNullOrWhiteSpace(b.Telefon) ? null : b.Telefon,
             KullaniciId = b.KullaniciId,
-            KategoriId = kategori?.Id ?? 0,
+            KategoriId = b.HizmetId ?? kategori?.Id ?? 0,
             MahalleId = mahalleId,
             AdresTarifi = adresTarifi,
             Enlem = b.Enlem,
@@ -313,24 +323,6 @@ public class BasvuruService : IBasvuruService
         return Enum.TryParse<BasvuruDurumu>(hamDurum, ignoreCase: true, out var sonuc)
             ? sonuc
             : BasvuruDurumu.Yeni;
-    }
-
-    private static string? KonumMetniOlustur(int mahalleId, int? birimId, string? adresTarifi)
-    {
-        var temizAdres = string.IsNullOrWhiteSpace(adresTarifi) ? null : adresTarifi.Trim();
-        var parcalar = new List<string>();
-
-        if (mahalleId > 0)
-            parcalar.Add($"M:{mahalleId}");
-
-        if (birimId.HasValue && birimId.Value > 0)
-            parcalar.Add($"B:{birimId.Value}");
-
-        if (parcalar.Count == 0)
-            return temizAdres;
-
-        var ustBilgi = string.Join(";", parcalar);
-        return temizAdres is null ? ustBilgi : $"{ustBilgi}|{temizAdres}";
     }
 
     private static (int MahalleId, int? BirimId, string? AdresTarifi) KonumMetniAyir(string? konum)

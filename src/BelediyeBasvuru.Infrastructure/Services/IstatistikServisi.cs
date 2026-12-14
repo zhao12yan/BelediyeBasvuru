@@ -9,7 +9,7 @@ namespace BelediyeBasvuru.Infrastructure.Services;
 /// (tanımlar: docs/analiz/gostergeler.md). Kaynak IBasvuruService'tir: şu an bellek içi Mock,
 /// Kişi 3'ün EF Core servisi (#30) DI'da yerini alınca bu sınıf DEĞİŞMEDEN veritabanı verisini sayar.
 /// </summary>
-public sealed class IstatistikServisi(IBasvuruService basvurular) : IIstatistikServisi
+public sealed class IstatistikServisi(IBasvuruService basvurular, Data.AppDbContext? db = null) : IIstatistikServisi
 {
     private static readonly BasvuruDurumu[] AcikDurumlar = [BasvuruDurumu.Yeni, BasvuruDurumu.Atandi, BasvuruDurumu.Islemde];
 
@@ -30,7 +30,9 @@ public sealed class IstatistikServisi(IBasvuruService basvurular) : IIstatistikS
             .ToList();
 
         // G4: Başlangıç verisindeki her kategori.
-        var kategoriler = BaslangicVerisi.Kategoriler
+        var kaynak = db == null ? BaslangicVerisi.Kategoriler :
+            db.Hizmetler.OrderBy(k => k.Id).Select(k => new Kategori(k.Id, k.Ad, k.BirimId)).ToList();
+        var kategoriler = kaynak
             .Select(k => new KategoriAdedi(k.Ad.Split(" (")[0], hepsi.Count(b => b.KategoriId == k.Id)))
             .ToList();
 

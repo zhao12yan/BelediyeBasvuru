@@ -15,7 +15,7 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/lib/portal/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 }
 
@@ -71,7 +71,7 @@
                         {
                             var reddedildi = sonuc.Durum == BasvuruDurumu.Reddedildi;
                             var mevcutSira = DurumGorunumu.ZamanCizelgesi.ToList().IndexOf(sonuc.Durum);
-                            var birim = PortalSecenekleri.BirimAdi(sonuc.BirimId);
+                            var birim = (Veri.Birimler.Find(sonuc.BirimId)?.Ad ?? "Atama bekleniyor");
                             // Her durumun İLK girildiği an (denetim kaydından). Not ve işlemi yapan GÖSTERİLMEZ (FR-22).
                             var tarihler = (Model.Gecmis ?? [])
                                 .GroupBy(g => g.Iz.Durum)
@@ -87,7 +87,7 @@
                                         <small class="text-muted">Kayıt Tarihi: @sonuc.OlusturmaTarihi.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</small>
                                     </div>
                                     <div class="text-md-end">
-                                        <div class="small text-muted">@PortalSecenekleri.KategoriAdi(sonuc.KategoriId)</div>
+                                        <div class="small text-muted">@(Veri.Hizmetler.Find(sonuc.KategoriId)?.Ad ?? "Diğer")</div>
                                         <span class="badge bg-light text-primary border px-3 py-2">Atanan Birim: @birim</span>
                                     </div>
                                 </div>

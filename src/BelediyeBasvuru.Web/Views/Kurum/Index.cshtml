@@ -1,0 +1,15 @@
+@{ ViewData["Title"] = "Birimler ve hizmetler"; }
+<h1>Birimler ve hizmetler</h1>
+<p>Batman Belediyesi için hazırlanan bu öğrenci projesinde talepler seçtiğiniz hizmete göre ilgili müdürlüğe iletilir. Kayıtlar yalnızca yerel gösterim içindir.</p>
+<div class="row g-3">
+@foreach (var b in Veri.Birimler.Where(x => x.AktifMi).ToList())
+{
+    <section class="col-md-6"><div class="bg-white border rounded p-4 h-100">
+    <h2 class="h5">@b.Ad</h2>
+    @foreach (var k in Veri.Hizmetler.Where(x => x.AktifMi && x.BirimId == b.Id).ToList())
+    { <p><a href="/Basvuru/Olustur?kategoriId=@k.Id">@k.Ad</a> · Hedef @k.HedefGun gün</p> }
+    </div></section>
+}
+</div>
+<h2 class="h4 mt-4">İletişim</h2>
+<p>Çözüm merkezi <a href="tel:153">ALO 153</a> · <a href="/Kurum/Duyurular">Duyurular</a> · <a href="/Home/Privacy">Verilerin kullanımı</a></p>

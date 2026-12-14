@@ -18,6 +18,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 // H2-K1: Identity (çerezli giriş), parola/kilitleme kuralları, roller ve policy'ler (bkz. Guvenlik/KimlikKurulumu.cs).
 builder.Services.AddKimlik();
+builder.Services.AddSignalR();
 // H3-K1: Giriş / başvuru / sorgu için ayrı istek sınırları (aşılınca 429). Bkz. Guvenlik/IstekSinirlari.cs.
 builder.Services.AddIstekSinirlari(builder.Configuration);
 
@@ -57,6 +58,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // wwwroot içindeki statik dosyaları (CSS, JS, resim, yazı tipi) sun.
+app.MapHub<BelediyeBasvuru.Web.Controllers.BildirimHub>("/canli");
 app.MapStaticAssets();
 
 // Varsayılan adres kalıbı: /{controller}/{action}/{id?}
