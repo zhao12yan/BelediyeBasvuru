@@ -6,7 +6,7 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/lib/portal/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 }
 
@@ -41,7 +41,7 @@
                                     </div>
                                     <h2 class="h6 fw-bold mb-1">@b.Konu</h2>
                                     <div class="small text-muted mb-2">
-                                        @PortalSecenekleri.BirimKisaAdi(b.KategoriId) · @PortalSecenekleri.MahalleAdi(b.MahalleId)
+                                        @(Veri.Hizmetler.Find(b.KategoriId)?.Ad ?? "Diğer") · @PortalSecenekleri.MahalleAdi(b.MahalleId)
                                     </div>
                                     <div class="small text-muted mt-auto d-flex justify-content-between align-items-center">
                                         <span>@b.OlusturmaTarihi.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>

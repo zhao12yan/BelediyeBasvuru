@@ -160,62 +160,27 @@ a {
   color: var(--bb-mavi);
 }
 
-/* Logo = mavi kare ikon (.marka-isaret) + iki satır yazı (.marka-yazi). */
+/* Batman Belediyesi yatay logosu, özgün en-boy oranı. */
 .marka {
   display: inline-flex;
+  padding-block: 0;
   align-items: center;
-  gap: .65rem;
-  text-decoration: none;
+}
+.marka-logo {
+  display: block;
+  width: 112px;
+  height: auto;
+}
+.marka-acik .marka-logo {
+  width: 156px;
+  background: white;
+  padding: 8px;
+  border-radius: 6px;
+}
+@media (max-width: 575.98px) {
+  .marka-logo { width: 98px; }
 }
 
-.marka-isaret {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--bb-mavi);
-  flex-shrink: 0;
-}
-
-.marka-isaret svg {
-  width: 30px;
-  height: 30px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.marka-yazi {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-
-.marka-yazi strong {
-  color: var(--bb-lacivert);
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-.marka-yazi small {
-  color: var(--bb-mavi);
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-
-/* Koyu zemindeki (alt bilgi) logo için açık renkli yazı. */
-.marka-acik .marka-yazi strong {
-  color: #fff;
-}
-
-.marka-acik .marka-yazi small {
-  color: rgba(255, 255, 255, .7);
-}
 
 /* 992px'ten dar ekranlarda menü katlanır; açılınca biraz boşluk bırak. */
 @media (max-width: 991.98px) {

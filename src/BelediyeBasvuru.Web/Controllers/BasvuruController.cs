@@ -1,3 +1,7 @@
+using BelediyeBasvuru.Infrastructure.Data;
+using BelediyeBasvuru.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
 using System.Globalization;
 using BelediyeBasvuru.Core.DTOs;
 using BelediyeBasvuru.Core.Entities;
@@ -26,7 +30,7 @@ namespace BelediyeBasvuru.Web.Controllers;
 /// Oluşturma ve her durum değişikliği IBasvuruDenetimi ile veritabanına yazılır (H6-K1).
 /// </summary>
 public class BasvuruController(
-    IBasvuruService basvurular,
+    AppDbContext db, IHubContext<BildirimHub> hub, IBasvuruService basvurular,
     IDosyaDepolamaServisi dosyalar,
     IBasvuruDenetimi denetim,
     UserManager<Kullanici> kullanicilar,
@@ -41,11 +45,11 @@ public class BasvuruController(
 
     [HttpGet]
     [Authorize(Policy = Politikalar.Vatandas)]
-    public async Task<IActionResult> Olustur()
+    public async Task<IActionResult> Olustur(int? kategoriId)
     {
         // Telefon, kayıtta verildiyse hazır gelsin; vatandaş değiştirebilir.
         var kullanici = await kullanicilar.GetUserAsync(User);
-        return View(new BasvuruFormu { Telefon = kullanici?.PhoneNumber ?? string.Empty });
+        return View(new BasvuruFormu { KategoriId = kategoriId, Telefon = kullanici?.PhoneNumber ?? string.Empty });
     }
 
     [HttpPost]
@@ -55,7 +59,8 @@ public class BasvuruController(
     [RequestFormLimits(MultipartBodyLengthLimit = 20 * 1024 * 1024)]
     public async Task<IActionResult> Olustur(BasvuruFormu form, CancellationToken iptal)
     {
-        var kategori = PortalSecenekleri.Kategoriler.FirstOrDefault(k => k.Id == form.KategoriId);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, iptal);
+        var kategori = db.Hizmetler.FirstOrDefault(k => k.Id == form.KategoriId && k.AktifMi && k.Birim.AktifMi);
         if (form.KategoriId is not null && kategori is null)
             ModelState.AddModelError(nameof(form.KategoriId), "Listeden bir kategori seçiniz.");
 
@@ -164,6 +169,7 @@ public class BasvuruController(
             logger.LogWarning("Başvuru {Id} otomatik atanamadı: {Mesaj}", id, atama.Mesaj);
         }
 
+        await Tamamla(kayit, atama.Basarili ? BasvuruDurumu.Atandi : BasvuruDurumu.Yeni, kategori.BirimId);
         return RedirectToAction(nameof(Basarili), new { takipNo = kayit.TakipNo });
     }
 
@@ -271,7 +277,7 @@ public class BasvuruController(
         foreach (var b in kayitlar)
             satirlar.Add(new PersonelSatiri(b, SonrakiDurumlar(b, rol), await denetim.GecmisAsync(b.TakipNo, iptal)));
 
-        var birimAdi = yonetici ? "Tüm birimler (Yönetici)" : PortalSecenekleri.BirimAdi(birim);
+        var birimAdi = yonetici ? "Tüm birimler (Yönetici)" : db.Birimler.FirstOrDefault(x => x.Id == birim)?.Ad ?? "Birim yok";
         return View(new PersonelPaneli(birimAdi, satirlar));
     }
 
@@ -279,6 +285,8 @@ public class BasvuruController(
     [Authorize(Policy = Politikalar.PersonelEkrani)]
     public async Task<IActionResult> Guncelle(DurumFormu form, CancellationToken iptal)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(iptal);
+        if (await db.Basvurular.FindAsync(form.BasvuruId) is null) return NotFound();
         var kayit = basvurular.BasvuruGetirById(form.BasvuruId);
         if (kayit is null) return NotFound();
 
@@ -301,7 +309,7 @@ public class BasvuruController(
         var sonuc = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
         {
             BasvuruId = kayit.Id,
-            HedefDurum = form.HedefDurum,
+            HedefDurum = form.HedefDurum, HedefBirimId = form.HedefBirimId,
             IslemYapanRol = yonetici ? KullaniciRolu.Yonetici : KullaniciRolu.BirimPersoneli,
             Gerekce = gerekce,
             // H3-K4 (#38): personelin gördüğü durum; bu arada değiştiyse servis reddeder.
@@ -310,9 +318,11 @@ public class BasvuruController(
 
         if (sonuc.Basarili)
         {
+            var hedef = form.HedefDurum == BasvuruDurumu.Atandi ? form.HedefBirimId : kayit.BirimId;
             await denetim.KaydetAsync(kayit.TakipNo, kullanicilar.GetUserId(User)!, eskiDurum,
-                new BasvuruDurumIzi(form.HedefDurum, kayit.BirimId, gerekce, yonetici ? Roller.Yonetici : Roller.BirimPersoneli),
+                new BasvuruDurumIzi(form.HedefDurum, hedef, gerekce, yonetici ? Roller.Yonetici : Roller.BirimPersoneli),
                 Ip(), iptal);
+            await Tamamla(kayit, form.HedefDurum, hedef);
         }
 
         TempData[sonuc.Basarili ? "PersonelMesaj" : "PersonelHata"] = sonuc.Basarili
@@ -322,6 +332,47 @@ public class BasvuruController(
     }
 
     // ===== Yardımcılar =====
+
+    [HttpPost, Authorize(Policy = Politikalar.Vatandas)]
+    public async Task<IActionResult> Karar(int id, bool kabul, string? gerekce)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var kayit = basvurular.BasvuruGetirById(id);
+        var sahip = kullanicilar.GetUserId(User)!;
+        if (kayit == null || kayit.KullaniciId != sahip) return NotFound();
+        var hedef = kabul ? BasvuruDurumu.Kapatildi : BasvuruDurumu.Islemde;
+        var not = kabul ? "Çözüm onaylandı." : gerekce?.Trim();
+        if (not?.Length > 1000) return BadRequest();
+        var sonuc = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
+        {
+            BasvuruId = id, BeklenenDurum = BasvuruDurumu.Cozuldu, HedefDurum = hedef,
+            IslemYapanRol = KullaniciRolu.Vatandas, Gerekce = not
+        });
+        if (sonuc.Basarili)
+        {
+            await denetim.KaydetAsync(kayit.TakipNo, sahip, kayit.Durum,
+                new BasvuruDurumIzi(hedef, kayit.BirimId, not, Roller.Vatandas), Ip());
+            await Tamamla(kayit, hedef, kayit.BirimId);
+        }
+        TempData["Karar"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Detay), new { id = kayit.TakipNo });
+    }
+
+    private async Task Tamamla(BasvuruDetayDto b, BasvuruDurumu durum, int? birim)
+    {
+        if (birim.HasValue) IsKuyrugu.Dagit(db, birim.Value);
+        if (b.KullaniciId != null && db.Users.Any(u => u.Id == b.KullaniciId))
+            db.Bildirimler.Add(new Bildirim { BasvuruId = b.Id, KullaniciId = b.KullaniciId,
+                Mesaj = $"{b.TakipNo} · {DurumGorunumu.Ad(durum)}" });
+        await db.SaveChangesAsync();
+        await db.Database.CommitTransactionAsync();
+        try
+        {
+            if (b.KullaniciId != null) await hub.Clients.User(b.KullaniciId).SendAsync("Yenile");
+            if (birim.HasValue) await hub.Clients.Group($"birim-{birim}").SendAsync("IsDegisti");
+        }
+        catch (Exception ex) { logger.LogWarning(ex, "Canlı uyarı gönderilemedi."); }
+    }
 
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
 
@@ -353,11 +404,10 @@ public class BasvuruController(
     /// </summary>
     private static IReadOnlyList<BasvuruDurumu> SonrakiDurumlar(BasvuruDetayDto kayit, KullaniciRolu rol) =>
         Enum.GetValues<BasvuruDurumu>()
-            .Where(d => d != BasvuruDurumu.Atandi
-                && BasvuruGecisKurallari.GecisiDogrula(kayit.Durum, kayit.BirimId, new DurumGuncelleDto
+            .Where(d => BasvuruGecisKurallari.GecisiDogrula(kayit.Durum, kayit.BirimId, new DurumGuncelleDto
                 {
                     BasvuruId = kayit.Id,
-                    HedefDurum = d,
+                    HedefDurum = d, HedefBirimId = kayit.BirimId == 1 ? 2 : 1,
                     IslemYapanRol = rol,
                     Gerekce = "-"
                 }).Basarili)

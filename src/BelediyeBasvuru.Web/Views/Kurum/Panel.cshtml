@@ -1,0 +1,50 @@
+@using BelediyeBasvuru.Infrastructure.Kimlik
+@{
+    ViewData["Title"] = "Portal yönetimi";
+    var birimler = Veri.Birimler.OrderBy(x => x.Id).ToList();
+    var satirlar = new List<(string Tur,int Id,string Ad,bool Aktif,int Birim,int Gun,string Metin)>();
+    satirlar.Add(("Duyuru",0,"",false,0,0,""));
+    satirlar.AddRange(Veri.Duyurular.ToList().Select(x => ("Duyuru",x.Id,x.Baslik,x.Yayinda,0,0,x.Icerik)));
+    satirlar.Add(("Kategori",0,"",true,0,7,""));
+    satirlar.AddRange(Veri.Hizmetler.ToList().Select(x => ("Kategori",x.Id,x.Ad,x.AktifMi,x.BirimId,x.HedefGun,"")));
+    satirlar.Add(("Birim",0,"",true,0,0,""));
+    satirlar.AddRange(birimler.Select(x => ("Birim",x.Id,x.Ad,x.AktifMi,0,0,"")));
+}
+<a href="/Yonetim">← Yönetim paneli</a>
+<h1 class="my-3">Portal yönetimi</h1>
+@if (TempData["Sonuc"] is string mesaj) { <p class="alert alert-info" role="status">@mesaj</p> }
+@foreach (var grup in satirlar.GroupBy(x => x.Tur))
+{
+    <h2 class="h4 mt-4">@grup.Key</h2>
+    @foreach (var x in grup)
+    {
+        <details class="border rounded mb-2 p-3 bg-white">
+            <summary class="fw-semibold">@(x.Id == 0 ? "+ Yeni kayıt" : $"{x.Id} · {x.Ad} · {(x.Aktif ? "Aktif" : "Pasif")}")</summary>
+            <form asp-action="Kaydet" method="post" class="d-flex align-items-end gap-2 flex-wrap mt-3">
+                <input type="hidden" name="tur" value="@x.Tur"/><input type="hidden" name="id" value="@x.Id"/>
+                <label class="flex-grow-1">Ad / başlık<input class="form-control" name="ad" maxlength="100" value="@x.Ad" required/></label>
+                @if (x.Tur == "Kategori")
+                {
+                    <label>Birim<select name="birimId" class="form-select">
+                    @foreach (var b in birimler.Where(z => z.AktifMi))
+                    { <option value="@b.Id" selected="@(b.Id == x.Birim)">@b.Ad</option> }
+                    </select></label>
+                    <label>Hedef gün<input class="form-control" type="number" name="gun" value="@x.Gun" min="1" max="365" required/></label>
+                }
+                @if (x.Tur == "Duyuru")
+                { <label class="w-100">Metin<textarea class="form-control" name="metin" required maxlength="4000">@x.Metin</textarea></label> }
+                <label class="p-2"><input type="checkbox" name="aktif" value="true" checked="@x.Aktif"/> @(x.Tur=="Duyuru" ? "Yayında" : "Aktif")</label>
+                <button class="btn btn-primary">Kaydet</button>
+            </form>
+        </details>
+    }
+}
+<h2 class="h4 mt-4">Denetim geçmişi · son 100 işlem</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Zaman</th><th>İşlem</th><th>Hedef</th><th>İşlemi yapan</th></tr></thead><tbody>
+@foreach (var d in Veri.Set<DenetimKaydi>().OrderByDescending(x => x.Id).Take(100).ToList())
+{
+    <tr><td>@d.ZamanUtc.AddHours(3).ToString("dd.MM HH:mm")</td><td>@d.Islem</td>
+    <td>@(d.Islem=="HesapYetkisi" ? d.HedefId[..Math.Min(6,d.HedefId.Length)] : d.HedefId)</td>
+    <td>@d.YapanId[..Math.Min(6,d.YapanId.Length)]</td></tr>
+}
+</tbody></table></div>

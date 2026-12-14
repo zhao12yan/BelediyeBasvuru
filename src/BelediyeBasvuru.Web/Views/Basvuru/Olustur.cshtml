@@ -11,9 +11,8 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="~/lib/portal/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/lib/portal/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 }
 
@@ -82,7 +81,7 @@
                                 <div class="mb-4">
                                     <label asp-for="KategoriId" class="form-label fw-semibold">Başvuru Kategorisi <span class="text-danger">*</span></label>
                                     <select asp-for="KategoriId" class="form-select form-select-lg"
-                                            asp-items="@(new SelectList(PortalSecenekleri.Kategoriler, nameof(Kategori.Id), nameof(Kategori.Ad)))">
+                                            asp-items="@(new SelectList(Veri.Hizmetler.Where(k => k.AktifMi && k.Birim.AktifMi).OrderBy(k => k.Id), nameof(Kategori.Id), nameof(Kategori.Ad)))">
                                         <option value="">Lütfen bir kategori seçiniz...</option>
                                     </select>
                                     <span asp-validation-for="KategoriId"></span>
@@ -297,8 +296,8 @@
                                 <div class="form-check mb-4">
                                     <input asp-for="KvkkOnayi" class="form-check-input" />
                                     <label asp-for="KvkkOnayi" class="form-check-label small">
-                                        Başvurumun Batman Belediyesi tarafından 6698 sayılı KVKK Aydınlatma Metni kapsamında işlenmesini ve
-                                        tarafıma SMS/E-Posta ile bilgilendirme yapılmasını onaylıyorum. <span class="text-danger">*</span>
+                                        Örnek başvurumun bu eğitim projesinde işlenmesini ve
+                                        tarafıma portal üzerinden bilgilendirme yapılmasını onaylıyorum. <span class="text-danger">*</span>
                                     </label>
                                     <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#kvkkModal">
                                         Aydınlatma metnini oku
@@ -345,7 +344,6 @@
 </div>
 
 @section Scripts {
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="~/lib/portal/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="~/js/portal.js" asp-append-version="true"></script>
 }

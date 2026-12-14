@@ -9,7 +9,7 @@
 }
 
 <h1 class="mb-4">Yönetim Paneli</h1>
-<p><a asp-controller="KullaniciYonetimi" asp-action="Index">Kullanıcı, rol ve birim yönetimi</a></p>
+<p><a href="/Kurum/Panel">Birim, kategori, duyuru ve denetim</a> · <a asp-controller="KullaniciYonetimi" asp-action="Index">Kullanıcı, rol ve birim yönetimi</a></p>
 <p class="text-muted">
     Göstergelerin tanımı ve formülleri: <code>docs/analiz/gostergeler.md</code>.
     Sayılar portaldan gelen gerçek başvurulardır (Türkiye saatine göre).
@@ -80,10 +80,26 @@
     </div>
 </div>
 
+@{ var ileri = (BelediyeBasvuru.Infrastructure.Services.IleriOzet)ViewBag.Ileri; }
+<h2 class="h4 mt-4">Çözüm ve hizmet süreleri</h2>
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="border rounded p-3">Ortalama çözüm <strong>@ileri.Gun.ToString("F3") gün</strong></div></div>
+    <div class="col-md-4"><div class="border rounded p-3">Hedefi aşan açık işler <strong>%@ileri.Asim.ToString("F1")</strong></div></div>
+    <div class="col-md-4"><div class="border rounded p-3">Yeniden açılma <strong>%@ileri.Itiraz.ToString("F1")</strong></div></div>
+</div>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Birim</th><th>Açık</th><th>Çözüldü</th><th>Ortalama gün</th></tr></thead>
+<tbody>
+@foreach (var satir in ileri.Birimler)
+{
+    <tr><td>@satir.Ad</td><td>@satir.Acik</td><td>@satir.Cozulen</td><td>@satir.Gun.ToString("F3")</td></tr>
+}
+</tbody></table></div>
+<p class="small">Ortalama yalnızca şu anda çözüldü durumunda olan kayıtları kapsar. Yeniden açılma oranı en az bir kez çözülen kayıtlar üzerinden hesaplanır. Veri yoksa 0 gösterilir.</p>
 @section Scripts {
     @* Chart.js sadece bu sayfada kullanılıyor; her sayfayı ağırlaştırmamak için _Layout'a
        eklenmedi, CDN'den sadece burada çağrılıyor. *@
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="~/lib/portal/chart.js"></script>
     <script>
         // Sunucudan (Model) gelen veriyi JSON'a çevirip JavaScript tarafına aktarıyoruz.
         // Html.Raw gerekmiyor çünkü Json.Serialize zaten güvenli (script içine yazılabilir) metin üretir.

@@ -10,7 +10,6 @@ Başka değişiklik yapılmamıştır. Atıf ana sayfanın altında da gösteril
 | `ataturk-parki.jpg` | [BATMAN ATATÜRK PARKI.jpg](https://commons.wikimedia.org/wiki/File:BATMAN_ATAT%C3%9CRK_PARKI.jpg) | Kushared (Mohammed Sardar) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `gun-batimi.jpg` | [Batman sunset, mosque.jpg](https://commons.wikimedia.org/wiki/File:Batman_sunset,_mosque.jpg) | Zalasem1 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
 
-Batman Belediyesi'nin kendi sitesindeki (batman.bel.tr) logo ve fotoğraflar telif hakkı nedeniyle **kullanılmamıştır**;
-yalnızca renk ve yazı tipi gibi tasarım dili örnek alınmıştır.
+Resmî logo [Batman Belediyesi](https://www.batman.bel.tr/tema/genel/uploads/logo/Logo-3000-px.jpg) sitesinden alınmıştır. Portal ders projesidir.
 
 Yazı tipi: Titillium Web — SIL Open Font License 1.1 (`wwwroot/fonts/titillium-web/OFL.txt`).

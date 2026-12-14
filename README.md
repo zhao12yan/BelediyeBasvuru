@@ -6,15 +6,11 @@
 Vatandaşların kategori, açıklama, fotoğraf ve harita konumuyla başvuru oluşturduğu, takip numarasıyla izlediği;
 birim personelinin başvuruları işlediği ve yöneticinin istatistik paneli kullandığı web tabanlı sistem.
 
-| Kontrol | Tarih | Kapsam |
-|---|---|---|
-| Kontrol 1 | 2 Kasım 2026 | Planlama + Sistem Çözümleme + ilk tasarım |
-| Kontrol 2 | 7 Aralık 2026 (iç teslim 4 Aralık) | Tasarım + çalışan temel sistem (Artım 1) |
-| Kontrol 3 | 21 Aralık 2026 (iç teslim 18 Aralık) | Doğrulama-geçerleme, kurulum/bakım, nihai rapor (Artım 2) |
+## 21 Aralık 2026 finali
 
-> Teslim tarihi notu: Yönergede "11 Aralık 2025" yazıyor; plan kontrol tarihlerine göre hazırlandı. Final tarihi lab asistanıyla yazılı teyit edilecek.
+Pazartesi 10.00, laboratuvar. Tek sunum. [Rapor](docs/final/Final-Raporu.pdf) · [Sunum](docs/final/Sunum.html) · [Prova](docs/final/Kullanim-ve-Prova.pdf) · [Ekip](docs/final/Ekip.pdf)
 
-Haftalık tarihler ve sorumlular [Gantt planında](docs/planlama/gantt-v3.md) yer alır.
+Windows ve SQL Server LocalDB ile paket kökündeki BASLAT.cmd dosyasını çalıştırın. Kaynak üzerinden çalıştırmak için .NET 10 SDK da gerekir. Konsoldaki yerel parolayı kullanın. Adres http://127.0.0.1:5212. Eski ara teslim belgeleri tarihsel kayıtlardır. Güncel başvuru ve test bilgisi docs/final içindedir.
 
 ## Ekip
 

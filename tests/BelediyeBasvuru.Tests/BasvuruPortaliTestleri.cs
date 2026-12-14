@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
@@ -241,7 +241,7 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
         var html = await istemci.GetStringAsync("/Basvuru/Olustur");
 
         Assert.Contains("id=\"konum-haritasi\"", html);
-        Assert.Contains("leaflet@1.9.4/dist/leaflet.js", html);
+        Assert.Contains("/lib/portal/leaflet.js", html);
         Assert.Contains("integrity=\"sha256-", html);
         Assert.Contains("data-lat=\"37.892\"", html);  // InvariantCulture: "37,892" değil
     }
@@ -701,5 +701,107 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
 
         Assert.Equal(HttpStatusCode.OK, (await personel.GetAsync($"/Basvuru/Detay/{birim1.TakipNo}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await personel.GetAsync($"/Basvuru/Detay/{birim2.TakipNo}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Itiraz_GerekceIster_YenidenAcar_OnayKapatir()
+    {
+        var b = await YeniBasvuruAsync();
+        var p = await PersonelAsync();
+        var v = await VatandasAsync();
+        await GuncelleAsync(p, b.Id, BasvuruDurumu.Islemde);
+        await GuncelleAsync(p, b.Id, BasvuruDurumu.Cozuldu);
+        Task<HttpResponseMessage> Karar(string not, bool onay) => FormYardimcisi.GonderAsync(v,
+            "/Basvuru/Detay/" + b.TakipNo, "/Basvuru/Karar", new Dictionary<string,string>
+            { ["id"] = b.Id.ToString(), ["gerekce"] = not, ["kabul"] = onay.ToString() });
+        BasvuruDurumu Durum() => Servisle(x => x.BasvuruGetirById(b.Id))!.Durum;
+        await Karar(" ", false);
+        Assert.Equal(BasvuruDurumu.Cozuldu, Durum());
+        await Karar("Sorun devam ediyor.", false);
+        Assert.Equal(BasvuruDurumu.Islemde, Durum());
+        await GuncelleAsync(p, b.Id, BasvuruDurumu.Cozuldu);
+        await Karar("", true);
+        Assert.Equal(BasvuruDurumu.Kapatildi, Durum());
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.True(Infrastructure.Services.IleriIstatistik.Hesapla(db, DateTime.UtcNow).Itiraz > 0);
+        Assert.Equal(6, db.Bildirimler.Count(x => x.BasvuruId == b.Id));
+    }
+
+    [Fact]
+    public async Task Bildirim_BaskasiOkuyamaz_SahibiOkuyabilir()
+    {
+        var b = await YeniBasvuruAsync();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var id = db.Bildirimler.Single(x => x.BasvuruId == b.Id).Id;
+        var p = await PersonelAsync();
+        var v = await VatandasAsync();
+        Assert.DoesNotContain(b.TakipNo, await p.GetStringAsync("/Bildirim"));
+        var alanlar = new Dictionary<string,string> { ["id"] = id.ToString() };
+        Assert.Equal(HttpStatusCode.NotFound, (await FormYardimcisi.GonderAsync(p,
+            "/Basvuru/Personel", "/Bildirim/Oku", alanlar)).StatusCode);
+        await FormYardimcisi.GonderAsync(v, "/Bildirim", "/Bildirim/Oku", alanlar);
+        Assert.True(db.Bildirimler.AsNoTracking().Single(x => x.Id == id).Okundu);
+    }
+
+    [Fact]
+    public async Task Yonlendirme_BirimDegisir_PersonelsizKuyrugaGirer()
+    {
+        var b = await YeniBasvuruAsync();
+        var p = await PersonelAsync();
+        await FormYardimcisi.GonderAsync(p, "/Basvuru/Personel", "/Basvuru/Guncelle",
+            new Dictionary<string,string> { ["BasvuruId"] = b.Id.ToString(), ["HedefDurum"] = "Atandi",
+            ["HedefBirimId"] = "2", ["Not"] = "Park bakımı gerekiyor." });
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var kayit = db.Basvurular.Single(x => x.Id == b.Id);
+        Assert.Equal(2, kayit.BirimId);
+        Assert.Null(kayit.PersonelId);
+        var hesap = db.Users.Single(x => x.Email == "birimsiz-personel@test.local");
+        var sonuc = await scope.ServiceProvider.GetRequiredService<HesapYonetimi>().DegistirAsync(
+            db.Users.Single(x => x.Email == "yonetici@test.local").Id, hesap.Id, hesap.ConcurrencyStamp!,
+            new("BirimPersoneli", 2, false), null);
+        Assert.True(sonuc.Succeeded);
+        Assert.Equal(hesap.Id, kayit.PersonelId);
+        hesap.BirimId = null;
+        db.SaveChanges();
+        Infrastructure.Services.IsKuyrugu.Dagit(db, 2);
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Panel_YetkiVeYayinKontrolu()
+    {
+        var v = await VatandasAsync();
+        Assert.False((await v.GetAsync("/Kurum/Panel")).IsSuccessStatusCode);
+        var a = await PersonelAsync("yonetici@test.local");
+        var alanlar = new Dictionary<string,string> { ["tur"]="Duyuru", ["ad"]="Yayın denemesi",
+            ["metin"]="Duyuru metni", ["aktif"]="false" };
+        await FormYardimcisi.GonderAsync(a, "/Kurum/Panel", "/Kurum/Kaydet", alanlar);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var id = db.Duyurular.Single().Id;
+        Assert.Equal(HttpStatusCode.NotFound, (await v.GetAsync("/Kurum/Duyurular/"+id)).StatusCode);
+        alanlar["id"] = id.ToString();
+        alanlar["aktif"] = "true";
+        await FormYardimcisi.GonderAsync(a, "/Kurum/Panel", "/Kurum/Kaydet", alanlar);
+        Assert.Contains("Duyuru metni", await v.GetStringAsync("/Kurum/Duyurular/"+id));
+    }
+
+    [Fact]
+    public async Task PasifKategori_FormdanVeKayittanCikar()
+    {
+        var a = await PersonelAsync("yonetici@test.local");
+        var alanlar = new Dictionary<string,string> { ["tur"]="Kategori", ["ad"]="Pasif deneme",
+            ["birimId"]="1", ["gun"]="7", ["aktif"]="false" };
+        await FormYardimcisi.GonderAsync(a, "/Kurum/Panel", "/Kurum/Kaydet", alanlar);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var id = db.Hizmetler.Single(x => x.Ad == "Pasif deneme").Id;
+        var v = await VatandasAsync();
+        Assert.DoesNotContain("Pasif deneme", await v.GetStringAsync("/Basvuru/Olustur"));
+        Assert.Equal(HttpStatusCode.OK, (await BasvuruGonderAsync(v, GecerliAlanlar(id))).StatusCode);
+        Assert.False(db.Basvurular.Any(x => x.HizmetId == id));
     }
 }

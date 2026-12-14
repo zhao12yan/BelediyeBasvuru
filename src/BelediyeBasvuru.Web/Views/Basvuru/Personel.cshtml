@@ -14,7 +14,7 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/lib/portal/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 }
 
@@ -68,6 +68,7 @@
                                 @foreach (var satir in Model.Satirlar)
                                 {
                                     var b = satir.Basvuru;
+                                    var gorevli = Veri.Basvurular.Find(b.Id)?.PersonelId;
                                     var sonraki = JsonSerializer.Serialize(satir.SonrakiDurumlar.Select(d => new { deger = (int)d, ad = DurumGorunumu.Ad(d) }));
                                     // Fotoğraflar yetkili uç noktadan gelir (dosya yolu sayfaya yazılmaz, yalnız sıra no).
                                     var fotolar = JsonSerializer.Serialize(Enumerable.Range(0, b.FotografYollari.Count)
@@ -82,7 +83,7 @@
                                     <tr>
                                         <td class="font-monospace small">@b.TakipNo</td>
                                         <td>
-                                            <div class="small text-muted">@PortalSecenekleri.BirimKisaAdi(b.KategoriId)</div>
+                                            <div class="small text-muted">@(Veri.Hizmetler.Find(b.KategoriId)?.Ad ?? "Diğer")</div>
                                             <div class="fw-semibold">@b.Konu</div>
                                         </td>
                                         <td class="small">@PortalSecenekleri.MahalleAdi(b.MahalleId)</td>
@@ -93,14 +94,15 @@
                                                     data-bs-toggle="modal" data-bs-target="#personelProcessModal"
                                                     data-id="@b.Id" data-takip="@b.TakipNo" data-durum-kodu="@b.Durum"
                                                     data-durum="@DurumGorunumu.Ad(b.Durum)" data-rozet="@DurumGorunumu.Rozet(b.Durum)"
-                                                    data-vatandas="@b.AdSoyad"
-                                                    data-kategori="@PortalSecenekleri.BirimKisaAdi(b.KategoriId)"
+                                                    data-vatandas="@b.AdSoyad · @(b.Telefon is { Length: >= 4 } tel ? "05** *** " + tel[^4..] : "—")"
+                                                    data-kategori="@(Veri.Hizmetler.Find(b.KategoriId)?.Ad ?? "Diğer")"
                                                     data-mahalle="@PortalSecenekleri.MahalleAdi(b.MahalleId)"
                                                     data-baslik="@b.Konu" data-aciklama="@b.Aciklama"
                                                     data-sonraki="@sonraki" data-fotolar="@fotolar" data-gecmis="@gecmis"
                                                     data-detay="@Url.Action("Detay", "Basvuru", new { id = b.TakipNo })">
                                                 <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> İncele / İşlem Yap
                                             </button>
+                                            <div class="small">@(gorevli == null ? "Atama bekliyor" : Veri.Users.Find(gorevli)?.AdSoyad)</div>
                                         </td>
                                     </tr>
                                 }
@@ -167,6 +169,12 @@
                                 <div class="col-md-6">
                                     <label for="proc-new-status" class="form-label fw-semibold">Yeni Başvuru Durumu <span class="text-danger">*</span></label>
                                     <select class="form-select" id="proc-new-status" name="HedefDurum" required></select>
+                                    <label for="hedef">Yalnızca atama ve yönlendirmede</label>
+                                    <select class="form-select" id="hedef" name="HedefBirimId">
+                                        <option value="">Hedef birim seçin</option>
+                                        @foreach (var u in Veri.Birimler.Where(x => x.AktifMi).ToList())
+                                        { <option value="@u.Id">@u.Ad</option> }
+                                    </select>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="proc-personel" class="form-label fw-semibold">İşlem Yapan Personel</label>

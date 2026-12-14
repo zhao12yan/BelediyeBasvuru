@@ -45,6 +45,10 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<int?>("BirimId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.Property<double?>("Boylam")
                         .HasColumnType("float");
 
@@ -68,6 +72,9 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int?>("HizmetId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Kategori")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -80,8 +87,15 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                     b.Property<string>("KullaniciId")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("MahalleId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("OlusturulmaTarihi")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("PersonelId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("TakipNo")
                         .IsRequired()
@@ -95,10 +109,50 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("HizmetId");
+
+                    b.HasIndex("PersonelId");
+
                     b.HasIndex("TakipNo")
                         .IsUnique();
 
+                    b.HasIndex("BirimId", "Durum", "OlusturulmaTarihi");
+
                     b.ToTable("Basvurular", (string)null);
+                });
+
+            modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Bildirim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BasvuruId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("KullaniciId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Mesaj")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Okundu")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("TarihUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BasvuruId");
+
+                    b.HasIndex("KullaniciId", "Okundu", "TarihUtc");
+
+                    b.ToTable("Bildirimler");
                 });
 
             modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Birim", b =>
@@ -153,6 +207,109 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                             Id = 5,
                             Ad = "Zabıta Müdürlüğü",
                             AktifMi = true
+                        });
+                });
+
+            modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Duyuru", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Baslik")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Icerik")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("TarihUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Yayinda")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Duyurular");
+                });
+
+            modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Hizmet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Ad")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("AktifMi")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("BirimId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HedefGun")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ad")
+                        .IsUnique();
+
+                    b.HasIndex("BirimId");
+
+                    b.ToTable("Hizmetler");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Ad = "Fen İşleri Müdürlüğü (Yol, Kaldırım, Asfalt)",
+                            AktifMi = true,
+                            BirimId = 1,
+                            HedefGun = 10
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Ad = "Park ve Bahçeler Müdürlüğü (Yeşil Alan, Ağaç, Park Bakımı)",
+                            AktifMi = true,
+                            BirimId = 2,
+                            HedefGun = 7
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Ad = "Temizlik İşleri Müdürlüğü (Çöp Yığınları, Konteyner, İlaçlama)",
+                            AktifMi = true,
+                            BirimId = 3,
+                            HedefGun = 2
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Ad = "BATUSKİ (Su Kaçağı, Kanalizasyon Arızaları, Su Kesintisi)",
+                            AktifMi = true,
+                            BirimId = 4,
+                            HedefGun = 5
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Ad = "Zabıta Müdürlüğü (Kaldırım İşgali, Gürültü, Etiket Kontrolü)",
+                            AktifMi = true,
+                            BirimId = 5,
+                            HedefGun = 7
                         });
                 });
 
@@ -433,6 +590,49 @@ namespace BelediyeBasvuru.Infrastructure.Data.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Basvuru", b =>
+                {
+                    b.HasOne("BelediyeBasvuru.Core.Entities.Birim", null)
+                        .WithMany()
+                        .HasForeignKey("BirimId");
+
+                    b.HasOne("BelediyeBasvuru.Core.Entities.Hizmet", null)
+                        .WithMany()
+                        .HasForeignKey("HizmetId");
+
+                    b.HasOne("BelediyeBasvuru.Core.Entities.Kullanici", null)
+                        .WithMany()
+                        .HasForeignKey("PersonelId");
+                });
+
+            modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Bildirim", b =>
+                {
+                    b.HasOne("BelediyeBasvuru.Core.Entities.Basvuru", "Basvuru")
+                        .WithMany()
+                        .HasForeignKey("BasvuruId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BelediyeBasvuru.Core.Entities.Kullanici", null)
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Basvuru");
+                });
+
+            modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Hizmet", b =>
+                {
+                    b.HasOne("BelediyeBasvuru.Core.Entities.Birim", "Birim")
+                        .WithMany()
+                        .HasForeignKey("BirimId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Birim");
                 });
 
             modelBuilder.Entity("BelediyeBasvuru.Core.Entities.Kullanici", b =>

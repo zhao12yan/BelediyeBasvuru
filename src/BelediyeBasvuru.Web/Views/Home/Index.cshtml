@@ -40,7 +40,7 @@
 
         @* K3 (Kişi 3): ITakipSorguServisi hazır olunca form Basvuru/Sorgula'ya bağlanacak *@
         @* method="get" → numara adres çubuğunda görünür (?takipNo=...); sorgulama için uygundur. *@
-        <form class="sorgu-kutu" id="sorgula" action="#" method="get" role="search">
+        <form class="sorgu-kutu" id="sorgula" action="/Basvuru/Sorgula" method="get" role="search">
             @* Ekranda görünmez ama ekran okuyucular için alanın adını söyler (erişilebilirlik). *@
             <label class="visually-hidden" for="takipNo">Takip numarası</label>
             <input class="form-control" id="takipNo" name="takipNo" type="text" inputmode="text" autocomplete="off"
@@ -54,7 +54,7 @@
 </section>
 
 @* ===== HIZLI İŞLEMLER: hero'nun altına taşan 4 kart (negatif margin ile, bkz. anasayfa.css) ===== *@
-@* Kişi 2: href="#" olanlar ilgili sayfalar yazılınca asp-controller/asp-action ile değiştirilecek. *@
+@* Kişi 2: href="/Basvuru/Olustur" olanlar ilgili sayfalar yazılınca asp-controller/asp-action ile değiştirilecek. *@
 <section class="hizli-islemler" aria-label="Hızlı işlemler">
     <div class="container">
         <div class="hizli-izgara">
@@ -66,7 +66,7 @@
                 <span class="hizli-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" /></svg></span>
                 <span><strong>Başvuru Sorgula</strong><small>Takip numarasıyla durum</small></span>
             </a>
-            <a class="hizli-kart" href="#">
+            <a class="hizli-kart" href="/Basvuru/Olustur">
                 <span class="hizli-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" /></svg></span>
                 <span><strong>Haritada Bildir</strong><small>Sorunun yerini işaretleyin</small></span>
             </a>
@@ -87,12 +87,12 @@
         </div>
         <div class="kategori-izgara">
             @* Her kategori için bir kart. "@k.Ad" → C# değerini HTML'e (güvenli biçimde) yazar. *@
-            @foreach (var k in kategoriler)
+            @foreach (var k in Veri.Hizmetler.Where(x => x.AktifMi && x.Birim.AktifMi).OrderBy(x => x.Id).ToList())
             {
-                <a class="kategori-kart" href="#">
-                    <span class="kategori-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="@k.Ikon" /></svg></span>
-                    <strong>@k.Ad</strong>
-                    <small>@k.Aciklama</small>
+                <a class="kategori-kart" href="/Basvuru/Olustur?kategoriId=@k.Id">
+                    <span class="kategori-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="@kategoriler[k.Id switch { 1=>0, 2=>4, 3=>1, 4=>2, 5=>5, _=>7 }].Ikon" /></svg></span>
+                    <strong>@k.Ad.Split(" (")[0]</strong>
+                    <small>Hedef süre · @k.HedefGun gün</small>
                 </a>
             }
         </div>
@@ -124,22 +124,12 @@
                 <div class="duyuru-panel">
                     <div class="duyuru-ust">
                         <h2>Duyurular</h2>
-                        <span class="rozet">Örnek içerik</span>
+                        <a href="/Kurum/Duyurular">Tümü →</a>
                     </div>
-                    @* K2 (Kişi 2): Duyuru modülü eklenince bu liste veritabanından gelecek *@
                     <ul class="duyuru-liste">
-                        <li>
-                            <span class="duyuru-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6" /></svg></span>
-                            <span><strong>Başvuru formu açıldı</strong><small>Giriş yapıp 4 adımda başvurunuzu iletebilirsiniz</small></span>
-                        </li>
-                        <li>
-                            <span class="duyuru-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6" /></svg></span>
-                            <span><strong>Takip numarası ile sorgulama</strong><small>Giriş yapmadan başvuru durumu görülebilecek</small></span>
-                        </li>
-                        <li>
-                            <span class="duyuru-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6" /></svg></span>
-                            <span><strong>KVKK aydınlatma metni</strong><small>Kişisel verilerin işlenmesi hakkında bilgi</small></span>
-                        </li>
+                        @foreach (var d in Veri.Duyurular.Where(x => x.Yayinda).OrderByDescending(x => x.TarihUtc).Take(3).ToList())
+                        { <li><a href="/Kurum/Duyurular/@d.Id">@d.Baslik</a></li> }
+                        @if (!Veri.Duyurular.Any(x => x.Yayinda)) { <li>Yayında duyuru yok.</li> }
                     </ul>
                 </div>
             </div>

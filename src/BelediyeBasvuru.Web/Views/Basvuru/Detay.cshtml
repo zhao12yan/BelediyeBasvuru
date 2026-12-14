@@ -12,12 +12,23 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/lib/portal/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 }
 
 <div class="portal pt-4">
     <div class="container mb-5">
+        @if (TempData["Karar"] is string bilgi) { <div class="alert alert-info">@bilgi</div> }
+        @if (!personelMi && b.Durum == BelediyeBasvuru.Core.Enums.BasvuruDurumu.Cozuldu)
+        {
+            <form method="post" asp-action="Karar" class="p-3 mb-3 bg-white border rounded">
+                <input type="hidden" name="id" value="@b.Id" />
+                <label for="gerekce">Sorun devam ediyorsa itiraz gerekçenizi yazın.</label>
+                <textarea class="form-control my-2" name="gerekce" id="gerekce" maxlength="1000" required></textarea>
+                <button class="btn btn-outline-primary" name="kabul" value="false">Yeniden aç</button>
+                <button class="btn btn-success" name="kabul" value="true" formnovalidate>Çözümü onayla ve kapat</button>
+            </form>
+        }
         <div class="main-card">
             <div class="card-header-bm d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
@@ -39,9 +50,9 @@
                     <div class="col-lg-7">
                         <dl class="row small mb-4">
                             <dt class="col-sm-4 text-muted fw-normal">Kategori</dt>
-                            <dd class="col-sm-8">@PortalSecenekleri.KategoriAdi(b.KategoriId)</dd>
+                            <dd class="col-sm-8">@(Veri.Hizmetler.Find(b.KategoriId)?.Ad ?? "Diğer")</dd>
                             <dt class="col-sm-4 text-muted fw-normal">Sorumlu birim</dt>
-                            <dd class="col-sm-8">@PortalSecenekleri.BirimAdi(b.BirimId)</dd>
+                            <dd class="col-sm-8">@(Veri.Birimler.Find(b.BirimId)?.Ad ?? "Atama bekleniyor")</dd>
                             <dt class="col-sm-4 text-muted fw-normal">Mahalle / adres</dt>
                             <dd class="col-sm-8">@PortalSecenekleri.MahalleAdi(b.MahalleId)@(string.IsNullOrWhiteSpace(b.AdresTarifi) ? "" : " / " + b.AdresTarifi)</dd>
                             @if (b.Enlem is double enlem && b.Boylam is double boylam)

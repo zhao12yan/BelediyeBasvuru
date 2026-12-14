@@ -31,9 +31,9 @@ public sealed class HesapEtkinlikKontrolu : IUserConfirmation<Kullanici>
 public sealed record HesapYetkisi(string Rol, int? BirimId, bool PasifMi);
 public sealed record HesapGorunumu(string Id, string Eposta, string Surum, HesapYetkisi Yetki);
 
-public sealed class HesapYonetimi(AppDbContext db, UserManager<Kullanici> kimlik, IConfiguration ayarlar)
+public sealed class HesapYonetimi(AppDbContext db, UserManager<Kullanici> kimlik)
 {
-    public int[] Birimler => ayarlar.GetSection("Yonetim:Birimler").Get<int[]>() ?? [];
+    public int[] Birimler => db.Birimler.Where(x => x.AktifMi).Select(x => x.Id).ToArray();
 
     public async Task<HesapGorunumu?> BulAsync(string eposta)
     {
@@ -85,6 +85,8 @@ public sealed class HesapYonetimi(AppDbContext db, UserManager<Kullanici> kimlik
             ZamanUtc = DateTime.UtcNow, Islem = "HesapYetkisi", YapanId = yapanId, HedefId = hedefId, Ip = ip,
             EskiDeger = JsonSerializer.Serialize(eski), YeniDeger = JsonSerializer.Serialize(yeni)
         });
+        foreach (var id in new[] { eski.BirimId, yeni.BirimId }.OfType<int>().Distinct())
+            Services.IsKuyrugu.Dagit(db, id);
         await db.SaveChangesAsync();
         await islem.CommitAsync();
         return IdentityResult.Success;
