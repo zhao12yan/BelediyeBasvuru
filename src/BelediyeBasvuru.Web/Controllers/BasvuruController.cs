@@ -100,77 +100,91 @@ public class BasvuruController(
 
         // Fotoğrafları web kökü dışına GUID adla kaydet (FR-13). Biri başarısız olursa kaydedilenleri geri al.
         var yollar = new List<string>();
+        var tamamlandi = false;
         try
         {
-            foreach (var f in fotograflar)
+            try
             {
-                await using var akis = f.OpenReadStream();
-                yollar.Add(await dosyalar.KaydetAsync(akis, f.FileName, IcerikTuru(f.FileName), f.Length, iptal));
+                foreach (var f in fotograflar)
+                {
+                    await using var akis = f.OpenReadStream();
+                    yollar.Add(await dosyalar.KaydetAsync(akis, f.FileName, IcerikTuru(f.FileName), f.Length, iptal));
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(nameof(form.Fotograflar), ex.Message);
+                return View(form);
+            }
+
+            var kullanici = await kullanicilar.GetUserAsync(User);
+            var kullaniciId = kullanicilar.GetUserId(User)!;
+            int id;
+            try
+            {
+                id = basvurular.BasvuruOlustur(new BasvuruOlusturDto
+                {
+                    KullaniciId = kullaniciId,
+                    AdSoyad = kullanici?.AdSoyad,
+                    Eposta = kullanici?.Email,
+                    Telefon = form.Telefon,
+                    KategoriId = kategori.Id,
+                    Baslik = form.Baslik.Trim(),
+                    Aciklama = form.Aciklama.Trim(),
+                    MahalleId = mahalle.Id,
+                    AdresTarifi = string.IsNullOrWhiteSpace(form.AdresTarifi) ? null : form.AdresTarifi.Trim(),
+                    Enlem = konum?.Enlem ?? mahalle.Enlem,
+                    Boylam = konum?.Boylam ?? mahalle.Boylam,
+                    FotografYollari = yollar,
+                    KvkkOnayi = form.KvkkOnayi
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                // Servis doğrulaması reddetti (ör. boşluklar kırpılınca açıklama 20 karakterin altına düştü):
+                // kaydedilen fotoğrafları geri al, formu hatayla geri göster.
+                ModelState.AddModelError(string.Empty, ex.Message.Split(" (Parameter")[0]);
+                return View(form);
+            }
+
+            var kayit = basvurular.BasvuruGetirById(id)!;
+            await denetim.KaydetAsync(kayit.TakipNo, kullaniciId, null,
+                new BasvuruDurumIzi(BasvuruDurumu.Yeni, null, null, Roller.Vatandas), Ip(), iptal);
+
+            // Otomatik atama (FR-30, basit hâli): kategorinin birimine Sistem olarak ata.
+            // Ayrıntılı atama kuralları: H3-K3 #34.
+            var atama = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
+            {
+                BasvuruId = id,
+                HedefDurum = BasvuruDurumu.Atandi,
+                HedefBirimId = kategori.BirimId,
+                IslemYapanRol = KullaniciRolu.Sistem
+            });
+            if (atama.Basarili)
+            {
+                await denetim.KaydetAsync(kayit.TakipNo, SistemKimligi, BasvuruDurumu.Yeni,
+                    new BasvuruDurumIzi(BasvuruDurumu.Atandi, kategori.BirimId, null, SistemKimligi), Ip(), iptal);
+            }
+            else
+            {
+                logger.LogWarning("Başvuru {Id} otomatik atanamadı: {Mesaj}", id, atama.Mesaj);
+            }
+
+            await Tamamla(kayit, atama.Basarili ? BasvuruDurumu.Atandi : BasvuruDurumu.Yeni, kategori.BirimId);
+            tamamlandi = true;
+            return RedirectToAction(nameof(Basarili), new { takipNo = kayit.TakipNo });
+        }
+        finally
+        {
+            if (!tamamlandi)
+            {
+                foreach (var yol in yollar)
+                {
+                    try { await dosyalar.SilAsync(yol, CancellationToken.None); }
+                    catch (Exception ex) { logger.LogWarning(ex, "Kaydedilemeyen başvurunun fotoğrafı silinemedi: {Yol}", yol); }
+                }
             }
         }
-        catch (InvalidOperationException ex)
-        {
-            foreach (var yol in yollar) await dosyalar.SilAsync(yol, CancellationToken.None);
-            ModelState.AddModelError(nameof(form.Fotograflar), ex.Message);
-            return View(form);
-        }
-
-        var kullanici = await kullanicilar.GetUserAsync(User);
-        var kullaniciId = kullanicilar.GetUserId(User)!;
-        int id;
-        try
-        {
-            id = basvurular.BasvuruOlustur(new BasvuruOlusturDto
-            {
-                KullaniciId = kullaniciId,
-                AdSoyad = kullanici?.AdSoyad,
-                Eposta = kullanici?.Email,
-                Telefon = form.Telefon,
-                KategoriId = kategori.Id,
-                Baslik = form.Baslik.Trim(),
-                Aciklama = form.Aciklama.Trim(),
-                MahalleId = mahalle.Id,
-                AdresTarifi = string.IsNullOrWhiteSpace(form.AdresTarifi) ? null : form.AdresTarifi.Trim(),
-                Enlem = konum?.Enlem ?? mahalle.Enlem,
-                Boylam = konum?.Boylam ?? mahalle.Boylam,
-                FotografYollari = yollar,
-                KvkkOnayi = form.KvkkOnayi
-            });
-        }
-        catch (ArgumentException ex)
-        {
-            // Servis doğrulaması reddetti (ör. boşluklar kırpılınca açıklama 20 karakterin altına düştü):
-            // kaydedilen fotoğrafları geri al, formu hatayla geri göster.
-            foreach (var yol in yollar) await dosyalar.SilAsync(yol, CancellationToken.None);
-            ModelState.AddModelError(string.Empty, ex.Message.Split(" (Parameter")[0]);
-            return View(form);
-        }
-
-        var kayit = basvurular.BasvuruGetirById(id)!;
-        await denetim.KaydetAsync(kayit.TakipNo, kullaniciId, null,
-            new BasvuruDurumIzi(BasvuruDurumu.Yeni, null, null, Roller.Vatandas), Ip(), iptal);
-
-        // Otomatik atama (FR-30, basit hâli): kategorinin birimine Sistem olarak ata.
-        // Ayrıntılı atama kuralları: H3-K3 #34.
-        var atama = basvurular.BasvuruDurumGuncelle(new DurumGuncelleDto
-        {
-            BasvuruId = id,
-            HedefDurum = BasvuruDurumu.Atandi,
-            HedefBirimId = kategori.BirimId,
-            IslemYapanRol = KullaniciRolu.Sistem
-        });
-        if (atama.Basarili)
-        {
-            await denetim.KaydetAsync(kayit.TakipNo, SistemKimligi, BasvuruDurumu.Yeni,
-                new BasvuruDurumIzi(BasvuruDurumu.Atandi, kategori.BirimId, null, SistemKimligi), Ip(), iptal);
-        }
-        else
-        {
-            logger.LogWarning("Başvuru {Id} otomatik atanamadı: {Mesaj}", id, atama.Mesaj);
-        }
-
-        await Tamamla(kayit, atama.Basarili ? BasvuruDurumu.Atandi : BasvuruDurumu.Yeni, kategori.BirimId);
-        return RedirectToAction(nameof(Basarili), new { takipNo = kayit.TakipNo });
     }
 
     [HttpGet]

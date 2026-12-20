@@ -18,6 +18,7 @@ if not defined PAROLA exit /b 1
 set "ASPNETCORE_ENVIRONMENT=Development"
 set "ConnectionStrings__Default=Server=(localdb)\MSSQLLocalDB;Database=BB21AralikFinal;Trusted_Connection=True;TrustServerCertificate=True"
 set "SunumVerisi=true"
+set "SunumParolasiEsitle=true"
 set "Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning"
 set "OrnekHesaplar__0__Parola=%PAROLA%"
 set "OrnekHesaplar__1__Parola=%PAROLA%"

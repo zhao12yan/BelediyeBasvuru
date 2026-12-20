@@ -166,6 +166,29 @@ public class BasvuruPortaliTestleri(PortalTestUygulamasi factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task Olustur_BildirimKaydiBasarisizsa_FotografVeBasvuruGeriAlinir()
+    {
+        using var istemci = await VatandasAsync();
+        using var kapsam = factory.Services.CreateScope();
+        var db = kapsam.ServiceProvider.GetRequiredService<AppDbContext>();
+        var once = factory.Depo.Dosyalar.Count;
+        var sayi = await db.Basvurular.CountAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TEMP TRIGGER hata BEFORE INSERT ON Bildirimler BEGIN SELECT RAISE(ABORT, 'test'); END;");
+        try
+        {
+            using var yanit = await BasvuruGonderAsync(istemci, GecerliAlanlar(), ("test.png", PngImzasi));
+            Assert.Equal(HttpStatusCode.InternalServerError, yanit.StatusCode);
+            Assert.Equal(once, factory.Depo.Dosyalar.Count);
+            Assert.Equal(sayi, await db.Basvurular.CountAsync());
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER hata;");
+        }
+    }
+
+    [Fact]
     public async Task Olustur_BirimiOlanKategori_SahibiTelefonuVeFotografiIleKaydedilir_BirimeAtanir()
     {
         var istemci = await VatandasAsync();

@@ -45,15 +45,20 @@ public static class VeritabaniHazirlayici
         }
 
         var userManager = kapsam.ServiceProvider.GetRequiredService<UserManager<Kullanici>>();
+        var baglanti = db.Database.GetDbConnection();
+        var yerelSunum = ayarlar.GetValue<bool>("SunumVerisi")
+            && ayarlar.GetValue<bool>("SunumParolasiEsitle")
+            && baglanti.DataSource.StartsWith(@"(localdb)\", StringComparison.OrdinalIgnoreCase)
+            && baglanti.Database == "BB21AralikFinal";
         foreach (var hesap in hesaplar)
         {
-            await OrnekHesapOlusturAsync(userManager, hesap, logger);
+            await OrnekHesapOlusturAsync(userManager, hesap, logger, yerelSunum);
         }
         if (ayarlar.GetValue<bool>("SunumVerisi") && !db.Basvurular.Any())
             await SunumKayitlari.Ekle(db, userManager);
     }
 
-    private static async Task OrnekHesapOlusturAsync(UserManager<Kullanici> userManager, OrnekHesap hesap, ILogger logger)
+    private static async Task OrnekHesapOlusturAsync(UserManager<Kullanici> userManager, OrnekHesap hesap, ILogger logger, bool yerelSunum)
     {
         if (!Roller.Tumu.Contains(hesap.Rol))
         {
@@ -61,9 +66,20 @@ public static class VeritabaniHazirlayici
             return;
         }
 
-        // Var olan hesaba DOKUNMA: parola sıfırlanmaz, rol değiştirilmez.
-        if (await userManager.FindByEmailAsync(hesap.Eposta) is not null)
+        var mevcut = await userManager.FindByEmailAsync(hesap.Eposta);
+        if (mevcut is not null)
         {
+            // Yalnızca yerel sunum başlatıcısının üç örnek hesabı için.
+            if (yerelSunum && hesap.Eposta is ("vatandas@ornek.test" or "personel@ornek.test" or "yonetici@ornek.test")
+                && mevcut.UserName == hesap.Eposta && !string.IsNullOrWhiteSpace(hesap.Parola)
+                && await userManager.IsInRoleAsync(mevcut, hesap.Rol)
+                && !await userManager.CheckPasswordAsync(mevcut, hesap.Parola))
+            {
+                var token = await userManager.GeneratePasswordResetTokenAsync(mevcut);
+                var sonucParola = await userManager.ResetPasswordAsync(mevcut, token, hesap.Parola);
+                if (!sonucParola.Succeeded)
+                    throw new InvalidOperationException($"Sunum parolası güncellenemedi: {hesap.Eposta}");
+            }
             return;
         }
 

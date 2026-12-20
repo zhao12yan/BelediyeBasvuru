@@ -131,13 +131,18 @@ public class DosyaDepolamaServisi : IDosyaDepolamaServisi
 
         memoryStream.Position = 0;
 
-        await using (var fileStream = new FileStream(
-            tamYol,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None))
+        var fileStream = new FileStream(tamYol, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
         {
-            await memoryStream.CopyToAsync(fileStream, cancellationToken);
+            await using (fileStream)
+            {
+                await memoryStream.CopyToAsync(fileStream, cancellationToken);
+            }
+        }
+        catch
+        {
+            File.Delete(tamYol);
+            throw;
         }
 
         // Veritabanında saklanacak göreli yol.
