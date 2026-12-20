@@ -97,12 +97,13 @@
 </tbody></table></div>
 <p class="small">Ortalama yalnızca şu anda çözüldü durumunda olan kayıtları kapsar. Yeniden açılma oranı en az bir kez çözülen kayıtlar üzerinden hesaplanır. Veri yoksa 0 gösterilir.</p>
 @section Scripts {
-    @* Chart.js sadece bu sayfada kullanılıyor; her sayfayı ağırlaştırmamak için _Layout'a
-       eklenmedi, CDN'den sadece burada çağrılıyor. *@
+    @* Chart.js kütüphanesi lokal dosyadan sadece bu sayfada yüklenir (diğer sayfaları ağırlaştırmaz). *@
     <script src="~/lib/portal/chart.js"></script>
     <script>
-        // Sunucudan (Model) gelen veriyi JSON'a çevirip JavaScript tarafına aktarıyoruz.
-        // Html.Raw gerekmiyor çünkü Json.Serialize zaten güvenli (script içine yazılabilir) metin üretir.
+        // C# (sunucu) listelerini JavaScript (tarayıcı) dizisine çeviriyoruz:
+        // .Select(...) -> sadece etiket veya adet alanını seçer.
+        // JsonSerializer.Serialize(...) -> C# listesini JSON dizisine (["Yeni","Atandi",...]) çevirir.
+        // @@Html.Raw(...) -> Razor'ın tırnakları &quot; yapmasını engelleyip ham JS dizisi olarak yazar.
         const durumEtiketleri = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DurumDagilimi.Select(d => d.Durum)));
         const durumAdetleri = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DurumDagilimi.Select(d => d.Adet)));
 
@@ -112,34 +113,34 @@
         const trendEtiketleri = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HaftalikTrend.Select(g => g.Gun.ToString("dd.MM"))));
         const trendAdetleri = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HaftalikTrend.Select(g => g.Adet)));
 
-        // G3: Durum dağılımı — halka (doughnut) grafik.
+        // G3 (Durum Dağılımı) — new Chart(...) yeni bir Chart.js NESNESİ oluşturur; 'doughnut' = halka grafik.
         new Chart(document.getElementById('durumGrafik'), {
             type: 'doughnut',
             data: {
-                labels: durumEtiketleri,
-                datasets: [{ data: durumAdetleri }]
+                labels: durumEtiketleri,         // Dilim isimleri (Yeni, Atandi, ...)
+                datasets: [{ data: durumAdetleri }] // Her dilimin sayısal değeri
             }
         });
 
-        // G4: Kategori dağılımı — bar grafik.
+        // G4 (Kategori Dağılımı) — 'bar' = sütun grafik.
         new Chart(document.getElementById('kategoriGrafik'), {
             type: 'bar',
             data: {
                 labels: kategoriEtiketleri,
-                datasets: [{ label: 'Başvuru', data: kategoriAdetleri }]
+                datasets: [{ label: 'Başvuru', data: kategoriAdetleri }] // label: fareyle üzerine gelince çıkan başlık
             },
             options: {
-                scales: { y: { beginAtZero: true } },
-                plugins: { legend: { display: false } }
+                scales: { y: { beginAtZero: true } },       // Y ekseni 0'dan başlasın (yanıltıcı görünmesin)
+                plugins: { legend: { display: false } }     // Tek seri olduğu için üstteki açıklama kutusu gizli
             }
         });
 
-        // G5: Haftalık trend — çizgi grafik.
+        // G5 (Haftalık Trend — Son 7 Gün) — 'line' = çizgi grafik.
         new Chart(document.getElementById('trendGrafik'), {
             type: 'line',
             data: {
                 labels: trendEtiketleri,
-                datasets: [{ label: 'Yeni başvuru', data: trendAdetleri, tension: 0.3 }]
+                datasets: [{ label: 'Yeni başvuru', data: trendAdetleri, tension: 0.3 }] // tension: çizgi hafif yumuşak kıvrılsın
             },
             options: {
                 scales: { y: { beginAtZero: true } },
